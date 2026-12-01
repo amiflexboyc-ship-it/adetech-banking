@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Outlet } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import HeroSection from './components/HeroSection';
 import About from './components/About';
@@ -18,19 +18,39 @@ import Login from './pages/auth/Login';
 import ForgotPassword from './pages/auth/ForgotPassword';
 import ResetPassword from './pages/auth/ResetPassword';
 import WelcomeDashboard from './welcome/WelcomeDashboard';
-
 import {
   DashboardLayout,
-  Dashboard as CustomerDashboard,
+  Overview,
   SendMoney,
+  AddMoney,
+  WithdrawMoney,
   PayBills,
-  Cards as CustomerCards,
-  Transactions as CustomerTransactions,
+  AirtimeData,
+  TransactionHistory,
+  AccountStatement,
+  Beneficiaries,
+  RequestMoney,
+  MySavings,
+  SavingsGoals,
+  Investment,
+  Loans,
+  VirtualCards,
+  ManageCards,
+  ScheduledPayments,
+  SpendingAnalytics,
+  AccountSecurity,
+  TransactionPin,
+  ManageDevices,
+  CustomerSupport,
+  ReferralProgram,
+  DownloadReceipt,
   Profile as CustomerProfile,
-  Notifications as CustomerNotifications
+  Notifications as CustomerNotifications,
+  Logout
 } from './pages/dashboard';
 
 import ProtectedRoute from './components/ProtectedRoute';
+import { AdminDashboard } from './pages/admin';
 
 function HomePage() {
   return (
@@ -67,32 +87,49 @@ function App() {
 
       <Route path="/welcome" element={<WelcomeDashboard />} />
       <Route path="/onboarding" element={<WelcomeDashboard />} />
+      <Route path="/dashboard" element={<Outlet />}>
+        <Route index element={<WelcomeDashboard />} />
+        <Route element={<ProtectedRoute redirectPath="/login" />}>
+          <Route element={<DashboardLayout />}>
+            <Route path="overview" element={<Overview />} />
+            <Route path="transfer" element={<SendMoney />} />
+            <Route path="add-money" element={<AddMoney />} />
+            <Route path="withdraw" element={<WithdrawMoney />} />
+            <Route path="bills" element={<PayBills />} />
+            <Route path="airtime-data" element={<AirtimeData />} />
+            <Route path="transactions" element={<TransactionHistory />} />
+            <Route path="account-statement" element={<AccountStatement />} />
+            <Route path="beneficiaries" element={<Beneficiaries />} />
+            <Route path="request-money" element={<RequestMoney />} />
+            <Route path="savings" element={<MySavings />} />
+            <Route path="savings-goals" element={<SavingsGoals />} />
+            <Route path="investment" element={<Investment />} />
+            <Route path="loans" element={<Loans />} />
+            <Route path="cards" element={<VirtualCards />} />
+            <Route path="manage-cards" element={<ManageCards />} />
+            <Route path="scheduled-payments" element={<ScheduledPayments />} />
+            <Route path="analytics" element={<SpendingAnalytics />} />
+            <Route path="profile" element={<CustomerProfile />} />
+            <Route path="notifications" element={<CustomerNotifications />} />
+            <Route path="security" element={<AccountSecurity />} />
+            <Route path="transaction-pin" element={<TransactionPin />} />
+            <Route path="devices" element={<ManageDevices />} />
+            <Route path="support" element={<CustomerSupport />} />
+            <Route path="referrals" element={<ReferralProgram />} />
+            <Route path="download-receipt" element={<DownloadReceipt />} />
+            <Route path="logout" element={<Logout />} />
+          </Route>
+        </Route>
+      </Route>
 
       <Route
-        path="/dashboard"
+        path="/admin"
         element={
           <ProtectedRoute redirectPath="/login">
-            <WelcomeDashboard />
+            <AdminDashboard />
           </ProtectedRoute>
         }
       />
-
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute redirectPath="/login">
-            <DashboardLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route path="overview" element={<CustomerDashboard />} />
-        <Route path="transfer" element={<SendMoney />} />
-        <Route path="bills" element={<PayBills />} />
-        <Route path="cards" element={<CustomerCards />} />
-        <Route path="transactions" element={<CustomerTransactions />} />
-        <Route path="profile" element={<CustomerProfile />} />
-        <Route path="notifications" element={<CustomerNotifications />} />
-      </Route>
     </Routes>
   );
 }

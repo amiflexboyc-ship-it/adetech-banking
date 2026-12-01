@@ -5,10 +5,21 @@ import NotificationBell from './NotificationBell';
 function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     const token = localStorage.getItem('adetech_token') || localStorage.getItem('adetech_auth_token');
     setIsLoggedIn(Boolean(token));
+    try {
+      const user = JSON.parse(localStorage.getItem('adetech_user') || '{}');
+      setIsAdmin(
+        user.role === 'admin' ||
+        user.id === 'usr_001' ||
+        user.email?.toLowerCase() === 'amiflexboyc@gmail.com'
+      );
+    } catch {
+      setIsAdmin(false);
+    }
   }, []);
 
   return (
@@ -54,14 +65,14 @@ function Navbar() {
         </Link>
 
         <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
-          <a href="#home" className="text-white hover:text-blue-400 transition-colors">Home</a>
-          <a href="#about" className="hover:text-blue-400 transition-colors">About</a>
-          <a href="#why-choose" className="hover:text-blue-400 transition-colors">Why Us</a>
-          <a href="#services" className="hover:text-blue-400 transition-colors">Services</a>
-          <a href="#map" className="hover:text-blue-400 transition-colors">Locations</a>
-          <a href="#crs" className="hover:text-blue-400 transition-colors">CRS</a>
-          <a href="#customers" className="hover:text-blue-400 transition-colors">Customers</a>
-          <a href="#contact" className="hover:text-blue-400 transition-colors">Contact</a>
+          <a href="/#home" className="text-white hover:text-blue-400 transition-colors">Home</a>
+          <a href="/#about" className="hover:text-blue-400 transition-colors">About</a>
+          <a href="/#why-choose" className="hover:text-blue-400 transition-colors">Why Us</a>
+          <a href="/#services" className="hover:text-blue-400 transition-colors">Services</a>
+          <a href="/#map" className="hover:text-blue-400 transition-colors">Locations</a>
+          <a href="/#crs" className="hover:text-blue-400 transition-colors">CRS</a>
+          <a href="/#customers" className="hover:text-blue-400 transition-colors">Customers</a>
+          <a href="/#contact" className="hover:text-blue-400 transition-colors">Contact</a>
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -79,12 +90,14 @@ function Navbar() {
                 <span>Dashboard</span>
               </Link>
 
-              <Link
-                to="/admin"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-cyan-300 bg-[#0a1d36] hover:bg-[#0d2545] border border-blue-900/60 rounded-lg transition-all"
-              >
-                <span>Admin</span>
-              </Link>
+              {isAdmin && (
+                <Link
+                  to="/admin"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-cyan-300 bg-[#0a1d36] hover:bg-[#0d2545] border border-blue-900/60 rounded-lg transition-all"
+                >
+                  <span>Admin</span>
+                </Link>
+              )}
             </>
           ) : (
             <>
@@ -134,14 +147,14 @@ function Navbar() {
 
       {mobileMenuOpen && (
         <div className="md:hidden px-4 pt-3 pb-6 bg-[#0a1d36] border-b border-blue-900/50 space-y-2 animate-in slide-in-from-top-4 duration-200">
-          <a href="#home" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Home</a>
-          <a href="#about" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">About</a>
-          <a href="#why-choose" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Why Us</a>
-          <a href="#services" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Services</a>
-          <a href="#map" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Locations & ATMs</a>
-          <a href="#crs" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">CRS (Sustainability)</a>
-          <a href="#customers" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Customers</a>
-          <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Contact</a>
+          <a href="/#home" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Home</a>
+          <a href="/#about" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">About</a>
+          <a href="/#why-choose" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Why Us</a>
+          <a href="/#services" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Services</a>
+          <a href="/#map" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Locations & ATMs</a>
+          <a href="/#crs" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">CRS (Sustainability)</a>
+          <a href="/#customers" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Customers</a>
+          <a href="/#contact" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Contact</a>
 
           <div className="pt-3 border-t border-blue-900/40 flex flex-col gap-2">
             <Link to="/welcome" onClick={() => setMobileMenuOpen(false)} className="w-full py-2.5 text-center text-xs font-semibold bg-[#071527] border border-blue-900/60 rounded-lg text-blue-400 block">
@@ -150,9 +163,11 @@ function Navbar() {
             <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="w-full py-2.5 text-center text-sm font-semibold bg-blue-600 rounded-lg text-white block">
               Customer Banking Portal
             </Link>
-            <Link to="/admin" onClick={() => setMobileMenuOpen(false)} className="w-full py-2.5 text-center text-sm font-medium bg-[#071527] border border-blue-900/60 rounded-lg text-cyan-300 block">
-              Central Admin Desk
-            </Link>
+            {isAdmin && (
+              <Link to="/admin" onClick={() => setMobileMenuOpen(false)} className="w-full py-2.5 text-center text-sm font-medium bg-[#071527] border border-blue-900/60 rounded-lg text-cyan-300 block">
+                Central Admin Desk
+              </Link>
+            )}
           </div>
         </div>
       )}

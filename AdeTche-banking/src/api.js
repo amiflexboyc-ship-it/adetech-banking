@@ -3,24 +3,14 @@ const normalizeApiUrl = (url) => {
   return cleaned.endsWith('/api') ? cleaned : `${cleaned}/api`;
 };
 
-const getApiBaseUrl = () => {
-  const envUrl = import.meta.env.VITE_API_URL;
-  if (envUrl && !envUrl.includes('your-render-url')) {
-    return normalizeApiUrl(envUrl);
-  }
-  if (typeof window !== 'undefined' && window.location.hostname) {
-    const host = window.location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1' || /^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-      return `http://${host}:5000/api`;
-    }
-    return 'https://adetech-banking-backend.onrender.com/api';
-  }
-  return 'http://localhost:5000/api';
-};
-
-const API_BASE_URL = getApiBaseUrl();
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+const API_BASE_URL = configuredApiUrl ? normalizeApiUrl(configuredApiUrl) : null;
 
 const request = async (endpoint, options = {}) => {
+  if (!API_BASE_URL) {
+    throw new Error('VITE_API_URL is not configured for this frontend environment.');
+  }
+
   const token = localStorage.getItem('adetech_token') || localStorage.getItem('adetech_auth_token');
 
   const headers = {
@@ -43,14 +33,16 @@ const request = async (endpoint, options = {}) => {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      throw new Error(data.message || `Request failed with status ${response.status}`);
+      const error = new Error(data.message || `Request failed with status ${response.status}`);
+      error.status = response.status;
+      throw error;
     }
 
     return data;
   } catch (err) {
     clearTimeout(timeoutId);
     if (err.name === 'AbortError') {
-      throw new Error('Connection timed out. Please ensure the backend server is running on port 5000.');
+      throw new Error('Connection timed out while contacting the configured API. Please try again later.');
     }
     throw err;
   }
@@ -74,17 +66,10 @@ export const api = {
     },
 
     register: async (userData) => {
-      const data = await request('/auth/register', {
+      return request('/auth/register', {
         method: 'POST',
         body: JSON.stringify(userData)
       });
-      if (data.token) {
-        localStorage.setItem('adetech_token', data.token);
-        localStorage.setItem('adetech_auth_token', data.token);
-        localStorage.setItem('adetech_is_authenticated', 'true');
-        localStorage.setItem('adetech_user', JSON.stringify(data.user));
-      }
-      return data;
     },
 
     getMe: () => request('/auth/me'),
@@ -191,6 +176,11 @@ export const api = {
   admin: {
     getOverview: () => request('/admin/overview'),
     getCustomers: () => request('/admin/customers'),
+    updateCustomerTier: (customerId, tier) =>
+      request(`/admin/customers/${customerId}/tier`, {
+        method: 'PUT',
+        body: JSON.stringify({ tier })
+      }),
     getAccounts: () => request('/admin/accounts'),
     getTransactions: () => request('/admin/transactions'),
     getTransfers: () => request('/admin/transfers'),

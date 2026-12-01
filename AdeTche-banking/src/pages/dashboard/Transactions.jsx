@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useLocation, useOutletContext } from 'react-router-dom';
 import api from '../../api';
 import {
   downloadReceiptFile,
@@ -11,6 +11,12 @@ import {
 function Transactions() {
   const outletContext = useOutletContext() || {};
   const { user } = outletContext;
+  const { pathname } = useLocation();
+  const pageTitle = pathname.endsWith('/account-statement')
+    ? 'Account Statement'
+    : pathname.endsWith('/download-receipt')
+      ? 'Download a Transaction Receipt'
+      : 'Transaction History';
 
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -119,7 +125,7 @@ function Transactions() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-blue-900/50">
         <div>
-          <h1 className="font-display text-2xl font-extrabold text-white">Account Statement & History</h1>
+          <h1 className="font-display text-2xl font-extrabold text-white">{pageTitle}</h1>
           <p className="text-xs text-slate-300 mt-0.5">Comprehensive audit trail of all inflows, wires, and electronic settlements.</p>
         </div>
 

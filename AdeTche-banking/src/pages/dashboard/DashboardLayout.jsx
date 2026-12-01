@@ -3,6 +3,35 @@ import { NavLink, Link, Outlet, useNavigate } from 'react-router-dom';
 import api from '../../api';
 import NotificationBell from '../../components/NotificationBell';
 
+const DASHBOARD_LINKS = [
+  { label: 'Overview', path: 'overview' },
+  { label: 'Send Money', path: 'transfer' },
+  { label: 'Add Money', path: 'add-money' },
+  { label: 'Withdraw Money', path: 'withdraw' },
+  { label: 'Pay Bills', path: 'bills' },
+  { label: 'Airtime & Data', path: 'airtime-data' },
+  { label: 'Transaction History', path: 'transactions' },
+  { label: 'Account Statement', path: 'account-statement' },
+  { label: 'Beneficiaries', path: 'beneficiaries' },
+  { label: 'Request Money', path: 'request-money' },
+  { label: 'My Savings', path: 'savings' },
+  { label: 'Savings Goals', path: 'savings-goals' },
+  { label: 'Investment', path: 'investment' },
+  { label: 'Loans', path: 'loans' },
+  { label: 'Virtual Cards', path: 'cards' },
+  { label: 'Manage Cards', path: 'manage-cards' },
+  { label: 'Scheduled Payments', path: 'scheduled-payments' },
+  { label: 'Spending Analytics', path: 'analytics' },
+  { label: 'Notifications', path: 'notifications' },
+  { label: 'Account Security', path: 'security' },
+  { label: 'Transaction PIN', path: 'transaction-pin' },
+  { label: 'Manage Devices', path: 'devices' },
+  { label: 'Customer Support', path: 'support' },
+  { label: 'Referral Program', path: 'referrals' },
+  { label: 'Download Receipt', path: 'download-receipt' },
+  { label: 'Profile', path: 'profile' }
+];
+
 function DashboardLayout() {
   const navigate = useNavigate();
   const [user, setUser] = useState({
@@ -40,10 +69,7 @@ function DashboardLayout() {
       });
   }, []);
 
-  const handleLogout = async () => {
-    await api.auth.logout();
-    navigate('/login');
-  };
+  const handleLogout = () => navigate('/dashboard/logout');
 
   const getNavLinkClass = ({ isActive }) =>
     `flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-semibold transition-all ${
@@ -99,7 +125,20 @@ function DashboardLayout() {
           </div>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+          {DASHBOARD_LINKS.map((item) => (
+            <NavLink
+              key={item.path}
+              to={`/dashboard/${item.path}`}
+              end={item.path === 'overview'}
+              className={getNavLinkClass}
+            >
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <nav className="hidden flex-1 p-4 space-y-1.5 overflow-y-auto">
           <NavLink to="/dashboard/overview" className={getNavLinkClass}>
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
@@ -153,7 +192,7 @@ function DashboardLayout() {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
             </svg>
-            <span>Sign Out</span>
+            <span>Logout</span>
           </button>
         </div>
       </aside>
@@ -235,6 +274,34 @@ function DashboardLayout() {
           </svg>
           <span>Profile</span>
         </NavLink>
+
+        <details className="relative">
+          <summary className="list-none flex cursor-pointer flex-col items-center gap-1 p-1 text-[10px] font-bold text-slate-400">
+            <span className="flex h-5 w-5 items-center justify-center rounded-md border border-blue-800 text-[11px]">+</span>
+            <span>More</span>
+          </summary>
+          <nav className="absolute bottom-full right-0 mb-2 max-h-[65svh] w-64 space-y-1 overflow-y-auto rounded-xl border border-blue-800/70 bg-[#0a1d36] p-2 shadow-2xl">
+            {DASHBOARD_LINKS.filter((item) => !['overview', 'transfer', 'cards', 'bills', 'profile'].includes(item.path)).map((item) => (
+              <NavLink
+                key={item.path}
+                to={`/dashboard/${item.path}`}
+                onClick={(event) => {
+                  event.currentTarget.closest('details').open = false;
+                }}
+                className={({ isActive }) => `block rounded-lg px-3 py-2.5 text-xs font-semibold ${isActive ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-blue-950/60 hover:text-white'}`}
+              >
+                {item.label}
+              </NavLink>
+            ))}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-rose-300 hover:bg-rose-950/50"
+            >
+              Logout
+            </button>
+          </nav>
+        </details>
       </div>
 
     </div>

@@ -11,6 +11,8 @@ function Contact() {
   });
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [inquiryReference, setInquiryReference] = useState('');
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -22,14 +24,16 @@ function Contact() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitError('');
     setIsSubmitting(true);
     try {
-      await api.contact.submit(formData);
+      const result = await api.contact.submit(formData);
+      setInquiryReference(result.inquiryReference || '');
+      setIsSubmitted(true);
     } catch (err) {
-      console.warn('Backend offline or unreachable, logging contact locally:', err.message);
+      setSubmitError(err.message || 'Unable to send your message. Please try again.');
     } finally {
       setIsSubmitting(false);
-      setIsSubmitted(true);
     }
   };
 
@@ -178,9 +182,10 @@ function Contact() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
                     </svg>
                   </div>
-                  <h4 className="font-display font-bold text-xl text-white mb-2">Message Delivered</h4>
+                  <h4 className="font-display font-bold text-xl text-white mb-2">Message Received</h4>
                   <p className="text-sm text-slate-300 mb-6 max-w-md mx-auto leading-relaxed">
-                    Thank you, <strong className="text-white">{formData.name}</strong>. Your message has been routed to <strong className="text-cyan-400">amiflexboyc@gmail.com</strong> and our support desk. We will reach you within 2 business hours.
+                    Thank you, <strong className="text-white">{formData.name}</strong>. Your inquiry has been saved for the AdeTech support team.
+                    {inquiryReference && <span className="block mt-2 text-cyan-300">Reference: {inquiryReference}</span>}
                   </p>
                   <button
                     type="button"
@@ -195,6 +200,7 @@ function Contact() {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-5">
+                  {submitError && <p role="alert" className="rounded-xl border border-red-500/40 bg-red-950/60 p-3 text-sm text-red-300">{submitError}</p>}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
 
                     <div>
@@ -280,9 +286,10 @@ function Contact() {
 
                   <button
                     type="submit"
+                    disabled={isSubmitting}
                     className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm text-white bg-blue-600 hover:bg-blue-500 active:bg-blue-700 shadow-xl shadow-blue-600/30 border border-blue-400/40 transition-all transform hover:-translate-y-0.5"
                   >
-                    <span>Submit Message</span>
+                    <span>{isSubmitting ? 'Sending…' : 'Submit Message'}</span>
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
                     </svg>

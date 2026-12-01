@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 function HeroSection() {
+  const navigate = useNavigate();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
 
@@ -18,6 +20,10 @@ function HeroSection() {
 
   const prevSlide = () => {
     setCurrentSlide((prev) => (prev === 0 ? 3 : prev - 1));
+  };
+
+  const exploreSolutions = () => {
+    document.getElementById('services')?.scrollIntoView({ behavior: 'smooth' });
   };
 
   return (
@@ -60,6 +66,7 @@ function HeroSection() {
                 <div className="flex flex-wrap items-center gap-4">
                   <button
                     type="button"
+                    onClick={() => navigate('/register')}
                     className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-base text-white bg-blue-600 hover:bg-blue-500 active:bg-blue-700 shadow-xl shadow-blue-600/40 hover:shadow-blue-500/60 border border-blue-400/50 transition-all transform hover:-translate-y-0.5"
                   >
                     <span>Open Account</span>
@@ -70,6 +77,7 @@ function HeroSection() {
 
                   <button
                     type="button"
+                    onClick={exploreSolutions}
                     className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-base text-white bg-[#0a1d36]/90 hover:bg-[#0d2545] border border-blue-500/50 shadow-lg backdrop-blur-md transition-all"
                   >
                     <span>Explore Solutions</span>
@@ -135,6 +143,7 @@ function HeroSection() {
                 <div className="flex flex-wrap items-center gap-4">
                   <button
                     type="button"
+                    onClick={() => navigate('/register')}
                     className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-base text-white bg-blue-600 hover:bg-blue-500 active:bg-blue-700 shadow-xl shadow-blue-600/40 hover:shadow-blue-500/60 border border-blue-400/50 transition-all transform hover:-translate-y-0.5"
                   >
                     <span>Open Account</span>
@@ -145,6 +154,7 @@ function HeroSection() {
 
                   <button
                     type="button"
+                    onClick={exploreSolutions}
                     className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-base text-white bg-[#0a1d36]/90 hover:bg-[#0d2545] border border-blue-500/50 shadow-lg backdrop-blur-md transition-all"
                   >
                     <span>Explore Solutions</span>
@@ -209,6 +219,7 @@ function HeroSection() {
                 <div className="flex flex-wrap items-center gap-4">
                   <button
                     type="button"
+                    onClick={() => navigate('/register')}
                     className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-base text-white bg-blue-600 hover:bg-blue-500 active:bg-blue-700 shadow-xl shadow-blue-600/40 hover:shadow-blue-500/60 border border-blue-400/50 transition-all transform hover:-translate-y-0.5"
                   >
                     <span>Open Account</span>
@@ -219,6 +230,7 @@ function HeroSection() {
 
                   <button
                     type="button"
+                    onClick={exploreSolutions}
                     className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-base text-white bg-[#0a1d36]/90 hover:bg-[#0d2545] border border-blue-500/50 shadow-lg backdrop-blur-md transition-all"
                   >
                     <span>Explore Solutions</span>
@@ -283,6 +295,7 @@ function HeroSection() {
                 <div className="flex flex-wrap items-center gap-4">
                   <button
                     type="button"
+                    onClick={() => navigate('/register')}
                     className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-base text-white bg-blue-600 hover:bg-blue-500 active:bg-blue-700 shadow-xl shadow-blue-600/40 hover:shadow-blue-500/60 border border-blue-400/50 transition-all transform hover:-translate-y-0.5"
                   >
                     <span>Open Account</span>
@@ -293,6 +306,7 @@ function HeroSection() {
 
                   <button
                     type="button"
+                    onClick={exploreSolutions}
                     className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-base text-white bg-[#0a1d36]/90 hover:bg-[#0d2545] border border-blue-500/50 shadow-lg backdrop-blur-md transition-all"
                   >
                     <span>Explore Solutions</span>

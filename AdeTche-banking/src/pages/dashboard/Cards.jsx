@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useLocation, useOutletContext } from 'react-router-dom';
 import api from '../../api';
 
 function Cards() {
   const { user } = useOutletContext();
+  const { pathname } = useLocation();
+  const pageTitle = pathname.endsWith('/manage-cards') ? 'Manage Cards' : 'Virtual Cards';
   const [cards, setCards] = useState([
     {
       id: 'crd_001',
@@ -98,7 +100,7 @@ function Cards() {
 
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-blue-900/50">
         <div>
-          <h1 className="font-display text-2xl font-extrabold text-white">Cards Command Center</h1>
+          <h1 className="font-display text-2xl font-extrabold text-white">{pageTitle}</h1>
           <p className="text-xs text-slate-300 mt-0.5">Manage virtual dollar and high-limit physical debit cards.</p>
         </div>
 

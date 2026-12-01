@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 
 function Footer() {
   const scrollToTop = () => {
@@ -65,6 +66,11 @@ function Footer() {
               AdeTech Banking provides secure, convenient, and modern digital banking infrastructure designed around your everyday personal and business financial needs.
             </p>
 
+            <div className="flex flex-wrap gap-3 mb-6">
+              <Link to="/register" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-500">Open an account</Link>
+              <Link to="/login" className="rounded-lg border border-blue-800 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:border-blue-500 hover:text-white">Sign in</Link>
+            </div>
+
             <div className="space-y-2.5">
 
               <a
@@ -122,28 +128,28 @@ function Footer() {
             </h4>
             <ul className="space-y-3 text-sm">
               <li>
-                <a href="#home" className="hover:text-blue-400 transition-colors">Home</a>
+                <a href="/#home" className="hover:text-blue-400 transition-colors">Home</a>
               </li>
               <li>
-                <a href="#about" className="hover:text-blue-400 transition-colors">About Us</a>
+                <a href="/#about" className="hover:text-blue-400 transition-colors">About Us</a>
               </li>
               <li>
-                <a href="#why-choose" className="hover:text-blue-400 transition-colors">Why Choose Us</a>
+                <a href="/#why-choose" className="hover:text-blue-400 transition-colors">Why Choose Us</a>
               </li>
               <li>
-                <a href="#services" className="hover:text-blue-400 transition-colors">Banking Services</a>
+                <a href="/#services" className="hover:text-blue-400 transition-colors">Banking Services</a>
               </li>
               <li>
-                <a href="#map" className="hover:text-blue-400 transition-colors">Nationwide Network</a>
+                <a href="/#map" className="hover:text-blue-400 transition-colors">Nationwide Network</a>
               </li>
               <li>
-                <a href="#csr" className="hover:text-blue-400 transition-colors">CSR & Impact</a>
+                <a href="/#crs" className="hover:text-blue-400 transition-colors">CSR & Impact</a>
               </li>
               <li>
-                <a href="#customers" className="hover:text-blue-400 transition-colors">Customer Stories</a>
+                <a href="/#customers" className="hover:text-blue-400 transition-colors">Customer Stories</a>
               </li>
               <li>
-                <a href="#contact" className="hover:text-blue-400 transition-colors">Contact Support</a>
+                <a href="/#contact" className="hover:text-blue-400 transition-colors">Contact Support</a>
               </li>
             </ul>
           </div>
@@ -155,25 +161,25 @@ function Footer() {
             </h4>
             <ul className="space-y-3 text-sm">
               <li>
-                <a href="#services" className="hover:text-cyan-300 transition-colors">Personal Accounts</a>
+                <a href="/#services" className="hover:text-cyan-300 transition-colors">Personal Accounts</a>
               </li>
               <li>
-                <a href="#services" className="hover:text-cyan-300 transition-colors">Corporate & SME Banking</a>
+                <a href="/#services" className="hover:text-cyan-300 transition-colors">Corporate & SME Banking</a>
               </li>
               <li>
-                <a href="#services" className="hover:text-cyan-300 transition-colors">High-Yield Wealth Vaults</a>
+                <a href="/#services" className="hover:text-cyan-300 transition-colors">High-Yield Wealth Vaults</a>
               </li>
               <li>
-                <a href="#services" className="hover:text-cyan-300 transition-colors">Virtual & Physical Cards</a>
+                <a href="/#services" className="hover:text-cyan-300 transition-colors">Virtual & Physical Cards</a>
               </li>
               <li>
-                <a href="#services" className="hover:text-cyan-300 transition-colors">Multi-Currency Transfers</a>
+                <a href="/#services" className="hover:text-cyan-300 transition-colors">Multi-Currency Transfers</a>
               </li>
               <li>
-                <a href="#services" className="hover:text-cyan-300 transition-colors">Automated Bill Settlements</a>
+                <a href="/#services" className="hover:text-cyan-300 transition-colors">Automated Bill Settlements</a>
               </li>
               <li>
-                <a href="#services" className="hover:text-cyan-300 transition-colors">Developer Banking API</a>
+                <a href="/#services" className="hover:text-cyan-300 transition-colors">Developer Banking API</a>
               </li>
             </ul>
           </div>
