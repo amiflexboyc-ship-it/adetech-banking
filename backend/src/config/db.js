@@ -301,7 +301,18 @@ class Database {
 
   getAllUsers() {
     return this.data.users.map((u) => {
-      const { password, ...safeUser } = u;
+      const {
+        password,
+        transactionPin,
+        verificationOTP,
+        otpExpiresAt,
+        transferOTP,
+        transferOTPExpiresAt,
+        resetPasswordOTP,
+        resetPasswordOTPExpiresAt,
+        lastTransferOTPSentAt,
+        ...safeUser
+      } = u;
       const account = this.findAccountByUserId(u.id);
       return {
         ...safeUser,

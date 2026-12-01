@@ -1,12 +1,30 @@
 import jwt from 'jsonwebtoken';
-import db from '../config/db.js';
+import User from '../models/User.js';
+import { getJwtSecret } from '../config/security.js';
 
-export const protect = (req, res, next) => {
-  let token;
+export const sanitizeUser = (user) => {
+  if (!user) return null;
 
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    token = req.headers.authorization.split(' ')[1];
-  }
+  const safeUser = typeof user.toObject === 'function' ? user.toObject() : { ...user };
+  safeUser.id = safeUser.userId || safeUser.id;
+  delete safeUser._id;
+  delete safeUser.__v;
+  delete safeUser.userId;
+  delete safeUser.password;
+  delete safeUser.transactionPin;
+  delete safeUser.verificationOTP;
+  delete safeUser.otpExpiresAt;
+  delete safeUser.transferOTP;
+  delete safeUser.transferOTPExpiresAt;
+  delete safeUser.resetPasswordOTP;
+  delete safeUser.resetPasswordExpiresAt;
+  delete safeUser.lastTransferOTPSentAt;
+  return safeUser;
+};
+
+export const protect = async (req, res, next) => {
+  const authorization = req.headers.authorization || '';
+  const token = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
 
   if (!token) {
     return res.status(401).json({
@@ -15,13 +33,32 @@ export const protect = (req, res, next) => {
     });
   }
 
+  let secret;
   try {
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET || 'adetech_digital_banking_secure_jwt_secret_2026'
-    );
+    secret = getJwtSecret();
+  } catch (error) {
+    return next(error);
+  }
 
-    const user = db.findUserById(decoded.id);
+  let decoded;
+  try {
+    decoded = jwt.verify(token, secret);
+  } catch (err) {
+    return res.status(401).json({
+      success: false,
+      message: 'Invalid or expired session token. Please re-authenticate.'
+    });
+  }
+
+  if (!decoded || typeof decoded !== 'object' || typeof decoded.id !== 'string') {
+    return res.status(401).json({
+      success: false,
+      message: 'Invalid or expired session token. Please re-authenticate.'
+    });
+  }
+
+  try {
+    const user = await User.findOne({ userId: decoded.id });
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -29,13 +66,26 @@ export const protect = (req, res, next) => {
       });
     }
 
-    const { password, ...safeUser } = user;
-    req.user = safeUser;
-    next();
+    req.user = sanitizeUser(user);
+    return next();
   } catch (err) {
-    return res.status(401).json({
+    return next(err);
+  }
+};
+
+export const adminOnly = (req, res, next) => {
+  const isAdmin =
+    req.user &&
+    (req.user.role === 'admin' ||
+      req.user.id === 'usr_001' ||
+      req.user.email === 'amiflexboyc@gmail.com');
+
+  if (!isAdmin) {
+    return res.status(403).json({
       success: false,
-      message: 'Invalid or expired session token. Please re-authenticate.'
+      message: 'Forbidden. Administrator privileges required.'
     });
   }
+
+  next();
 };

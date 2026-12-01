@@ -1,22 +1,27 @@
 import express from 'express';
 import db from '../config/db.js';
+import Account from '../models/Account.js';
 import { protect } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
-router.get('/details', protect, (req, res) => {
-  const account = db.findAccountByUserId(req.user.id);
-  if (!account) {
-    return res.status(404).json({
-      success: false,
-      message: 'Banking account not found for this user.'
-    });
-  }
+router.get('/details', protect, async (req, res, next) => {
+  try {
+    const account = await Account.findOne({ userId: req.user.id });
+    if (!account) {
+      return res.status(404).json({
+        success: false,
+        message: 'Banking account not found for this user.'
+      });
+    }
 
-  return res.json({
-    success: true,
-    account
-  });
+    return res.json({
+      success: true,
+      account
+    });
+  } catch (error) {
+    return next(error);
+  }
 });
 
 router.get('/cards', protect, (req, res) => {

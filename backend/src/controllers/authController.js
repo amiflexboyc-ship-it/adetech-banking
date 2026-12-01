@@ -1,20 +1,24 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import db from '../config/db.js';
-import { generateOTPWithExpiry, verifyOTP } from '../utils/generateOTP.js';
+import Account from '../models/Account.js';
+import User from '../models/User.js';
+import { generateOTPWithExpiry, hashOTP, verifyOTP } from '../utils/generateOTP.js';
 import emailService from '../services/emailService.js';
+import { sanitizeUser } from '../middleware/authMiddleware.js';
+import { getJwtSecret } from '../config/security.js';
 
 const generateToken = (userId) => {
   return jwt.sign(
     { id: userId },
-    process.env.JWT_SECRET || 'adetech_digital_banking_secure_jwt_secret_2026',
+    getJwtSecret(),
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
 };
 
 const generateAccountNumber = () => {
-  const randomPart = Math.floor(10000000 + Math.random() * 90000000);
-  return `09${randomPart.toString().slice(0, 8)}`;
+  return crypto.randomInt(1000000000, 10000000000).toString();
 };
 
 const isSmtpConfigured = () =>
@@ -27,9 +31,16 @@ export const authController = {
 
   register: async (req, res) => {
     try {
-      const { name, email, phone, password } = req.body;
+      const { name, email, phone, password } = req.body || {};
 
-      if (!name || !email || !password) {
+      if (
+        typeof name !== 'string' ||
+        typeof email !== 'string' ||
+        typeof password !== 'string' ||
+        !name.trim() ||
+        !email.trim() ||
+        !password
+      ) {
         return res.status(400).json({
           success: false,
           message: 'Full name, email address, and password are required.'
@@ -44,9 +55,9 @@ export const authController = {
       }
 
       const normalizedEmail = email.trim().toLowerCase();
-      const existingUser = db.findUserByEmail(normalizedEmail);
+      const existingUser = await User.exists({ email: normalizedEmail });
       if (existingUser) {
-        return res.status(400).json({
+        return res.status(409).json({
           success: false,
           message: 'An account with this email address already exists. Please log in.'
         });
@@ -56,59 +67,46 @@ export const authController = {
       const hashedPassword = await bcrypt.hash(password, salt);
 
       const { otp, expiresAt } = generateOTPWithExpiry(6, 10);
-
-      const userId = `usr_${Date.now()}`;
-      const newUser = {
-        id: userId,
+      const userId = `usr_${crypto.randomUUID()}`;
+      const token = generateToken(userId);
+      const newUser = await User.create({
+        userId,
         name: name.trim(),
         email: normalizedEmail,
-        phone: phone ? phone.trim() : '09077108987',
+        phone: typeof phone === 'string' ? phone.trim() : '',
         password: hashedPassword,
+        role: 'customer',
         tier: 'Tier 1 (Standard Verification)',
         emailVerified: false,
-        verificationOTP: otp,
-        otpExpiresAt: expiresAt.toISOString(),
+        verificationOTP: hashOTP(otp),
+        otpExpiresAt: expiresAt,
         transactionPin: null,
         bvnVerified: false,
         ninVerified: false,
-        createdAt: new Date().toISOString()
-      };
-
-      db.addUser(newUser);
-
-      const newAccount = {
-        id: `acc_${Date.now()}`,
-        userId: newUser.id,
-        accountNumber: generateAccountNumber(),
-        accountType: 'Personal Checking Account',
-        currency: 'NGN',
-        balance: 10000.00,
-        ledgerBalance: 10000.00,
-        dailyLimit: 1000000.00
-      };
-
-      db.addAccount(newAccount);
-
-      db.addTransaction({
-        id: `txn_${Date.now()}`,
-        userId: newUser.id,
-        type: 'credit',
-        amount: 10000.00,
-        currency: 'NGN',
-        category: 'Welcome Credit',
-        senderName: 'AdeTech Central Vault',
-        reference: `ADT-WELCOME-${Date.now().toString().slice(-6)}`,
-        status: 'completed',
-        date: new Date().toISOString(),
-        description: 'New Account Welcome Credit'
       });
+
+      let newAccount;
+      try {
+        newAccount = await Account.create({
+          accountId: `acc_${crypto.randomUUID()}`,
+          userId,
+          accountNumber: generateAccountNumber(),
+          accountType: 'Personal Checking Account',
+          currency: 'NGN',
+          balanceKobo: 0,
+          ledgerBalanceKobo: 0,
+          dailyLimitKobo: 100000000
+        });
+      } catch (accountError) {
+        await User.deleteOne({ userId });
+        throw accountError;
+      }
 
       emailService.sendVerificationOTP(newUser.email, newUser.name, otp).catch((err) => {
         console.error('[Auth Controller] Error dispatching verification email:', err.message);
       });
 
-      const token = generateToken(newUser.id);
-      const { password: _, verificationOTP: __, ...safeUser } = newUser;
+      const safeUser = sanitizeUser(newUser);
 
       return res.status(201).json({
         success: true,
@@ -120,6 +118,12 @@ export const authController = {
       });
     } catch (err) {
       console.error('[Auth Controller] Registration error:', err);
+      if (err.code === 11000 && (err.keyPattern?.email || err.keyValue?.email)) {
+        return res.status(409).json({
+          success: false,
+          message: 'An account with this email address already exists. Please log in.'
+        });
+      }
       return res.status(500).json({
         success: false,
         message: 'Server error processing customer registration.'
@@ -129,16 +133,16 @@ export const authController = {
 
   verifyEmail: async (req, res) => {
     try {
-      const { email, otp } = req.body;
+      const { email, otp } = req.body || {};
 
-      if (!email || !otp) {
+      if (typeof email !== 'string' || !email.trim() || !otp) {
         return res.status(400).json({
           success: false,
           message: 'Both registered email and 6-digit verification code are required.'
         });
       }
 
-      const user = db.findUserByEmail(email.trim().toLowerCase());
+      const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+verificationOTP +otpExpiresAt');
       if (!user) {
         return res.status(404).json({
           success: false,
@@ -161,13 +165,13 @@ export const authController = {
         });
       }
 
-      db.updateUser(user.id, {
+      await User.updateOne({ userId: user.userId }, {
         emailVerified: true,
         verificationOTP: null,
         otpExpiresAt: null
       });
 
-      const account = db.findAccountByUserId(user.id);
+      const account = await Account.findOne({ userId: user.userId });
 
       emailService.sendWelcomeEmail(user.email, user.name, account?.accountNumber).catch((err) => {
         console.error('[Auth Controller] Error dispatching welcome email:', err.message);
@@ -188,16 +192,16 @@ export const authController = {
 
   resendVerificationOTP: async (req, res) => {
     try {
-      const { email } = req.body;
+      const { email } = req.body || {};
 
-      if (!email) {
+      if (typeof email !== 'string' || !email.trim()) {
         return res.status(400).json({
           success: false,
           message: 'Registered email address is required.'
         });
       }
 
-      const user = db.findUserByEmail(email.trim().toLowerCase());
+      const user = await User.findOne({ email: email.trim().toLowerCase() });
       if (!user) {
         return res.status(404).json({
           success: false,
@@ -213,9 +217,9 @@ export const authController = {
       }
 
       const { otp, expiresAt } = generateOTPWithExpiry(6, 10);
-      db.updateUser(user.id, {
-        verificationOTP: otp,
-        otpExpiresAt: expiresAt.toISOString()
+      await User.updateOne({ userId: user.userId }, {
+        verificationOTP: hashOTP(otp),
+        otpExpiresAt: expiresAt
       });
 
       await emailService.sendVerificationOTP(user.email, user.name, otp);
@@ -236,16 +240,16 @@ export const authController = {
 
   login: async (req, res) => {
     try {
-      const { email, password } = req.body;
+      const { email, password } = req.body || {};
 
-      if (!email || !password) {
+      if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
         return res.status(400).json({
           success: false,
           message: 'Please provide both email and password.'
         });
       }
 
-      const user = db.findUserByEmail(email.trim().toLowerCase());
+      const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
       if (!user) {
         return res.status(401).json({
           success: false,
@@ -261,9 +265,16 @@ export const authController = {
         });
       }
 
-      const token = generateToken(user.id);
-      const account = db.findAccountByUserId(user.id);
-      const { password: _, verificationOTP: __, resetPasswordOTP: ___, ...safeUser } = user;
+      if (!user.emailVerified) {
+        return res.status(403).json({
+          success: false,
+          message: 'Please verify your email address before logging in.'
+        });
+      }
+
+      const token = generateToken(user.userId);
+      const account = await Account.findOne({ userId: user.userId });
+      const safeUser = sanitizeUser(user);
 
       return res.json({
         success: true,
@@ -283,16 +294,16 @@ export const authController = {
 
   forgotPassword: async (req, res) => {
     try {
-      const { email } = req.body;
+      const { email } = req.body || {};
 
-      if (!email) {
+      if (typeof email !== 'string' || !email.trim()) {
         return res.status(400).json({
           success: false,
           message: 'Please provide your registered email address.'
         });
       }
 
-      const user = db.findUserByEmail(email.trim().toLowerCase());
+      const user = await User.findOne({ email: email.trim().toLowerCase() });
 
       if (!user) {
         return res.json({
@@ -302,9 +313,9 @@ export const authController = {
       }
 
       const { otp, expiresAt } = generateOTPWithExpiry(6, 10);
-      db.updateUser(user.id, {
-        resetPasswordOTP: otp,
-        resetPasswordExpiresAt: expiresAt.toISOString()
+      await User.updateOne({ userId: user.userId }, {
+        resetPasswordOTP: hashOTP(otp),
+        resetPasswordExpiresAt: expiresAt
       });
 
       await emailService.sendPasswordResetOTP(user.email, user.name, otp);
@@ -324,9 +335,15 @@ export const authController = {
 
   resetPassword: async (req, res) => {
     try {
-      const { email, otp, newPassword } = req.body;
+      const { email, otp, newPassword } = req.body || {};
 
-      if (!email || !otp || !newPassword) {
+      if (
+        typeof email !== 'string' ||
+        !email.trim() ||
+        !otp ||
+        typeof newPassword !== 'string' ||
+        !newPassword
+      ) {
         return res.status(400).json({
           success: false,
           message: 'Email, reset code, and new password are required.'
@@ -340,7 +357,8 @@ export const authController = {
         });
       }
 
-      const user = db.findUserByEmail(email.trim().toLowerCase());
+      const user = await User.findOne({ email: email.trim().toLowerCase() })
+        .select('+resetPasswordOTP +resetPasswordExpiresAt');
       if (!user) {
         return res.status(404).json({
           success: false,
@@ -359,7 +377,7 @@ export const authController = {
       const salt = await bcrypt.genSalt(10);
       const hashedPassword = await bcrypt.hash(newPassword, salt);
 
-      db.updateUser(user.id, {
+      await User.updateOne({ userId: user.userId }, {
         password: hashedPassword,
         resetPasswordOTP: null,
         resetPasswordExpiresAt: null
@@ -380,9 +398,14 @@ export const authController = {
 
   changePassword: async (req, res) => {
     try {
-      const { currentPassword, newPassword } = req.body;
+      const { currentPassword, newPassword } = req.body || {};
 
-      if (!currentPassword || !newPassword) {
+      if (
+        typeof currentPassword !== 'string' ||
+        !currentPassword ||
+        typeof newPassword !== 'string' ||
+        !newPassword
+      ) {
         return res.status(400).json({
           success: false,
           message: 'Current password and new password are required.'
@@ -396,7 +419,7 @@ export const authController = {
         });
       }
 
-      const user = db.findUserById(req.user.id);
+      const user = await User.findOne({ userId: req.user.id }).select('+password');
       if (!user) {
         return res.status(404).json({
           success: false,
@@ -415,7 +438,7 @@ export const authController = {
       const salt = await bcrypt.genSalt(10);
       const hashedPassword = await bcrypt.hash(newPassword, salt);
 
-      db.updateUser(user.id, { password: hashedPassword });
+      await User.updateOne({ userId: user.userId }, { password: hashedPassword });
 
       return res.json({
         success: true,
@@ -432,7 +455,7 @@ export const authController = {
 
   setTransactionPin: async (req, res) => {
     try {
-      const { pin } = req.body;
+      const { pin } = req.body || {};
 
       if (!pin || !/^\d{4}$/.test(String(pin).trim())) {
         return res.status(400).json({
@@ -444,7 +467,7 @@ export const authController = {
       const salt = await bcrypt.genSalt(10);
       const hashedPin = await bcrypt.hash(String(pin).trim(), salt);
 
-      db.updateUser(req.user.id, { transactionPin: hashedPin });
+      await User.updateOne({ userId: req.user.id }, { transactionPin: hashedPin });
 
       return res.json({
         success: true,
@@ -459,9 +482,9 @@ export const authController = {
     }
   },
 
-  getMe: (req, res) => {
+  getMe: async (req, res) => {
     try {
-      const account = db.findAccountByUserId(req.user.id);
+      const account = await Account.findOne({ userId: req.user.id });
       const cards = db.getCardsByUserId(req.user.id);
 
       return res.json({
