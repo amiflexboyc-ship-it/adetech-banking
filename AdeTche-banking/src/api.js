@@ -1,17 +1,29 @@
+import { auth } from './firebase/config';
+
 const normalizeApiUrl = (url) => {
   const cleaned = url.trim().replace(/\/+$/, '');
   return cleaned.endsWith('/api') ? cleaned : `${cleaned}/api`;
 };
 
 const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
-const API_BASE_URL = configuredApiUrl ? normalizeApiUrl(configuredApiUrl) : null;
 
-const request = async (endpoint, options = {}) => {
+const API_BASE_URL = configuredApiUrl
+  ? normalizeApiUrl(configuredApiUrl)
+  : null;
+
+const request = async (endpoint, options = {}, { includeAuth = true } = {}) => {
   if (!API_BASE_URL) {
     throw new Error('VITE_API_URL is not configured for this frontend environment.');
   }
 
-  const token = localStorage.getItem('adetech_token') || localStorage.getItem('adetech_auth_token');
+  // Get the current Firebase user token.
+  const firebaseUser = auth.currentUser;
+
+  let token = null;
+
+  if (includeAuth && firebaseUser) {
+    token = await firebaseUser.getIdToken();
+  }
 
   const headers = {
     'Content-Type': 'application/json',
@@ -28,91 +40,39 @@ const request = async (endpoint, options = {}) => {
       headers,
       signal: controller.signal
     });
-    clearTimeout(timeoutId);
 
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      const error = new Error(data.message || `Request failed with status ${response.status}`);
+      const error = new Error(
+        data.message || `Request failed with status ${response.status}`
+      );
+
       error.status = response.status;
       throw error;
     }
 
     return data;
+
   } catch (err) {
-    clearTimeout(timeoutId);
     if (err.name === 'AbortError') {
-      throw new Error('Connection timed out while contacting the configured API. Please try again later.');
+      throw new Error('Connection timed out while contacting the configured API.');
     }
+
     throw err;
+
+  } finally {
+    clearTimeout(timeoutId);
   }
 };
 
 export const api = {
 
-  auth: {
-    login: async (email, password) => {
-      const data = await request('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email, password })
-      });
-      if (data.token) {
-        localStorage.setItem('adetech_token', data.token);
-        localStorage.setItem('adetech_auth_token', data.token);
-        localStorage.setItem('adetech_is_authenticated', 'true');
-        localStorage.setItem('adetech_user', JSON.stringify(data.user));
-      }
-      return data;
-    },
-
-    register: async (userData) => {
-      return request('/auth/register', {
-        method: 'POST',
-        body: JSON.stringify(userData)
-      });
-    },
-
-    getMe: () => request('/auth/me'),
-
-    verifyEmail: (email, otp) =>
-      request('/auth/verify-email', {
-        method: 'POST',
-        body: JSON.stringify({ email, otp })
-      }),
-
-    resendOTP: (email) =>
-      request('/auth/resend-otp', {
-        method: 'POST',
-        body: JSON.stringify({ email })
-      }),
-
-    forgotPassword: (email) =>
-      request('/auth/forgot-password', {
-        method: 'POST',
-        body: JSON.stringify({ email })
-      }),
-
-    resetPassword: (email, otp, newPassword) =>
-      request('/auth/reset-password', {
-        method: 'POST',
-        body: JSON.stringify({ email, otp, newPassword })
-      }),
-
-    logout: async () => {
-      try {
-        await request('/auth/logout', { method: 'POST' });
-      } finally {
-        localStorage.removeItem('adetech_token');
-        localStorage.removeItem('adetech_auth_token');
-        localStorage.removeItem('adetech_is_authenticated');
-        localStorage.removeItem('adetech_user');
-      }
-    }
-  },
-
+  // ACCOUNT SERVICES
   account: {
     getDetails: () => request('/account/details'),
     getCards: () => request('/account/cards'),
+
     createCard: (cardData) =>
       request('/account/cards/create', {
         method: 'POST',
@@ -120,36 +80,53 @@ export const api = {
       })
   },
 
+  // TRANSACTION SERVICES
   transactions: {
     getAll: () => request('/transactions'),
-    getById: (id) => request(`/transactions/${encodeURIComponent(id)}`),
-    getSupportedBanks: () => request('/transactions/supported-banks'),
+
+    getById: (id) =>
+      request(`/transactions/${encodeURIComponent(id)}`),
+
+    getSupportedBanks: () =>
+      request('/transactions/supported-banks'),
+
     verifyAccount: (accountNumber, recipientBank, bankCode) =>
       request('/transactions/verify-account', {
         method: 'POST',
-        body: JSON.stringify({ accountNumber, recipientBank, bankCode })
+        body: JSON.stringify({
+          accountNumber,
+          recipientBank,
+          bankCode
+        })
       }),
-    getPinStatus: () => request('/transactions/pin-status'),
+
+    getPinStatus: () =>
+      request('/transactions/pin-status'),
+
     setPin: (pin) =>
       request('/transactions/set-pin', {
         method: 'POST',
         body: JSON.stringify({ pin })
       }),
+
     verifyPin: (pin) =>
       request('/transactions/verify-pin', {
         method: 'POST',
         body: JSON.stringify({ pin })
       }),
+
     sendTransferOTP: (transferData) =>
       request('/transactions/send-otp', {
         method: 'POST',
         body: JSON.stringify(transferData)
       }),
+
     transfer: (transferData) =>
       request('/transactions/transfer', {
         method: 'POST',
         body: JSON.stringify(transferData)
       }),
+
     payBill: (billData) =>
       request('/transactions/pay-bill', {
         method: 'POST',
@@ -157,44 +134,73 @@ export const api = {
       })
   },
 
+  // NOTIFICATION SERVICES
   notifications: {
-    getAll: () => request('/notifications'),
+    getAll: () =>
+      request('/notifications'),
+
     markAllRead: () =>
       request('/notifications/read-all', {
         method: 'PUT'
       })
   },
 
+  // CONTACT SERVICES
   contact: {
     submit: (inquiryData) =>
       request('/contact', {
         method: 'POST',
         body: JSON.stringify(inquiryData)
-      })
+      }, { includeAuth: false })
   },
 
+  // ADMIN SERVICES
   admin: {
-    getOverview: () => request('/admin/overview'),
-    getCustomers: () => request('/admin/customers'),
+    getOverview: () =>
+      request('/admin/overview'),
+
+    getCustomers: () =>
+      request('/admin/customers'),
+
     updateCustomerTier: (customerId, tier) =>
       request(`/admin/customers/${customerId}/tier`, {
         method: 'PUT',
         body: JSON.stringify({ tier })
       }),
-    getAccounts: () => request('/admin/accounts'),
-    getTransactions: () => request('/admin/transactions'),
-    getTransfers: () => request('/admin/transfers'),
-    getCards: () => request('/admin/cards'),
-    getBills: () => request('/admin/bills'),
-    getNotifications: () => request('/admin/notifications'),
+
+    getAccounts: () =>
+      request('/admin/accounts'),
+
+    getTransactions: () =>
+      request('/admin/transactions'),
+
+    getTransfers: () =>
+      request('/admin/transfers'),
+
+    getCards: () =>
+      request('/admin/cards'),
+
+    getBills: () =>
+      request('/admin/bills'),
+
+    getNotifications: () =>
+      request('/admin/notifications'),
+
     broadcastNotification: (title, message) =>
       request('/admin/notifications', {
         method: 'POST',
         body: JSON.stringify({ title, message })
       }),
-    getBranches: () => request('/admin/branches'),
-    getReports: () => request('/admin/reports'),
-    getSettings: () => request('/admin/settings'),
+
+    getBranches: () =>
+      request('/admin/branches'),
+
+    getReports: () =>
+      request('/admin/reports'),
+
+    getSettings: () =>
+      request('/admin/settings'),
+
     updateSettings: (settings) =>
       request('/admin/settings', {
         method: 'PUT',

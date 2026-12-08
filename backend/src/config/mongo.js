@@ -58,8 +58,6 @@ export async function migrateLegacyCustomers(legacyData = db.data) {
         emailVerified: legacyUser.emailVerified !== false,
         verificationOTP: legacyUser.verificationOTP ? hashOTP(legacyUser.verificationOTP) : null,
         otpExpiresAt: legacyUser.otpExpiresAt || null,
-        resetPasswordOTP: legacyUser.resetPasswordOTP ? hashOTP(legacyUser.resetPasswordOTP) : null,
-        resetPasswordExpiresAt: legacyUser.resetPasswordExpiresAt || null,
         transactionPin: legacyUser.transactionPin || null,
         bvnVerified: Boolean(legacyUser.bvnVerified),
         ninVerified: Boolean(legacyUser.ninVerified),

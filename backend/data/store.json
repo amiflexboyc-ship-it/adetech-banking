@@ -77,6 +77,18 @@
       "bvnVerified": false,
       "ninVerified": false,
       "createdAt": "2026-11-23T12:35:37.603Z"
+    },
+    {
+      "id": "usr_demo_beneficiary",
+      "name": "AdeTech Demo Beneficiary",
+      "email": "beneficiary@adetech.bank",
+      "phone": "08000000000",
+      "password": "$2a$10$q36zU58Cfihu/mJYNm4bsuPtZPYCbr8V31jPXDBUJFPoViW7oy15O",
+      "transactionPin": "$2a$10$q36zU58Cfihu/mJYNm4bsudwUwuTZZxZf06yj0S3SMM6iHjcXiod2",
+      "tier": "Tier 1",
+      "bvnVerified": true,
+      "ninVerified": true,
+      "createdAt": "2026-11-26T16:19:45.384Z"
     }
   ],
   "accounts": [
@@ -139,6 +151,16 @@
       "balance": 10000,
       "ledgerBalance": 10000,
       "dailyLimit": 1000000
+    },
+    {
+      "id": "acc_demo_beneficiary",
+      "userId": "usr_demo_beneficiary",
+      "accountNumber": "0123456789",
+      "accountType": "Personal Checking",
+      "currency": "NGN",
+      "balance": 25000,
+      "ledgerBalance": 25000,
+      "dailyLimit": 500000
     }
   ],
   "cards": [
@@ -193,9 +215,35 @@
       "status": "active",
       "spendingLimit": 500000,
       "billingAddress": "AdeTech Tower, Lekki Phase 1, Lagos"
+    },
+    {
+      "id": "crd_1795986051404",
+      "userId": "usr_1795437337603",
+      "type": "virtual",
+      "brand": "Mastercard",
+      "currency": "USD",
+      "cardHolder": "WARIS ADEBAYO",
+      "cardNumber": "5399 •••• •••• 4776",
+      "expiry": "12/29",
+      "status": "active",
+      "spendingLimit": 1500,
+      "billingAddress": "AdeTech Tower, Lekki Phase 1, Lagos"
     }
   ],
   "transactions": [
+    {
+      "id": "txn_1795986051414",
+      "userId": "usr_1795437337603",
+      "type": "debit",
+      "amount": 2500,
+      "currency": "NGN",
+      "category": "Card Issuance Fee",
+      "recipientName": "AdeTech Card Services",
+      "reference": "ADT-CRD-051415",
+      "status": "completed",
+      "date": "2026-11-29T21:00:51.415Z",
+      "description": "Virtual USD Mastercard Card Provisioning"
+    },
     {
       "id": "txn_1795470601802_db",
       "userId": "usr_001",

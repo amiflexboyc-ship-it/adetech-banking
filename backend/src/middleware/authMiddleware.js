@@ -16,8 +16,6 @@ export const sanitizeUser = (user) => {
   delete safeUser.otpExpiresAt;
   delete safeUser.transferOTP;
   delete safeUser.transferOTPExpiresAt;
-  delete safeUser.resetPasswordOTP;
-  delete safeUser.resetPasswordExpiresAt;
   delete safeUser.lastTransferOTPSentAt;
   return safeUser;
 };

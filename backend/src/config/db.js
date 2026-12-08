@@ -308,8 +308,6 @@ class Database {
         otpExpiresAt,
         transferOTP,
         transferOTPExpiresAt,
-        resetPasswordOTP,
-        resetPasswordOTPExpiresAt,
         lastTransferOTPSentAt,
         ...safeUser
       } = u;

@@ -15,8 +15,6 @@ import MobileAppDock from './components/MobileAppDock';
 import Register from './pages/auth/Register';
 import VerifyEmail from './pages/auth/VerifyEmail';
 import Login from './pages/auth/Login';
-import ForgotPassword from './pages/auth/ForgotPassword';
-import ResetPassword from './pages/auth/ResetPassword';
 import WelcomeDashboard from './welcome/WelcomeDashboard';
 import {
   DashboardLayout,
@@ -82,8 +80,6 @@ function App() {
       <Route path="/register" element={<Register />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/login" element={<Login />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
 
       <Route path="/welcome" element={<WelcomeDashboard />} />
       <Route path="/onboarding" element={<WelcomeDashboard />} />

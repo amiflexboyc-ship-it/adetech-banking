@@ -24,8 +24,7 @@ function assertNoSensitiveFields(obj, label) {
     'password',
     'transactionPin',
     'verificationOTP',
-    'transferOTP',
-    'resetPasswordOTP'
+    'transferOTP'
   ];
   const serialized = JSON.stringify(obj);
   for (const key of forbiddenKeys) {

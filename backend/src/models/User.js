@@ -12,8 +12,6 @@ const userSchema = new mongoose.Schema(
     emailVerified: { type: Boolean, default: false },
     verificationOTP: { type: String, default: null, select: false },
     otpExpiresAt: { type: Date, default: null, select: false },
-    resetPasswordOTP: { type: String, default: null, select: false },
-    resetPasswordExpiresAt: { type: Date, default: null, select: false },
     transactionPin: { type: String, default: null, select: false },
     bvnVerified: { type: Boolean, default: false },
     ninVerified: { type: Boolean, default: false }
@@ -30,8 +28,6 @@ const userSchema = new mongoose.Schema(
         delete value.transactionPin;
         delete value.verificationOTP;
         delete value.otpExpiresAt;
-        delete value.resetPasswordOTP;
-        delete value.resetPasswordExpiresAt;
         return value;
       }
     }
