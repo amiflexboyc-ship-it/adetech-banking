@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { signOut } from 'firebase/auth';
+import { auth } from '../../firebase/config';
 import api from '../../api';
-import BankingPageShell from './BankingPageShell';
 
 function Logout() {
   const navigate = useNavigate();
@@ -10,6 +11,7 @@ function Logout() {
   const handleLogout = async () => {
     setLoading(true);
     try {
+      await signOut(auth);
       await api.auth.logout();
       navigate('/login', { replace: true });
     } catch (logoutError) {
@@ -21,7 +23,19 @@ function Logout() {
   };
 
   return (
-    <BankingPageShell title="Logout" description="End your AdeTech Banking session securely.">
+    <div className="mx-auto max-w-5xl space-y-6">
+      <header className="border-b border-blue-900/50 pb-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-300">
+          AdeTech Banking
+        </p>
+        <h1 className="mt-2 font-display text-2xl font-extrabold text-white sm:text-3xl">
+          Logout
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+          End your AdeTech Banking session securely.
+        </p>
+      </header>
+
       <section className="max-w-xl rounded-2xl border border-blue-900/50 bg-[#0a1d36]/90 p-6 sm:p-8">
         <h2 className="text-base font-bold text-white">Are you sure you want to log out?</h2>
         <p className="mt-2 text-sm leading-6 text-slate-300">You will need to sign in again to access your banking dashboard.</p>
@@ -34,7 +48,7 @@ function Logout() {
           </button>
         </div>
       </section>
-    </BankingPageShell>
+    </div>
   );
 }
 

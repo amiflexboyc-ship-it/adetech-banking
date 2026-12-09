@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { sendEmailVerification, reload } from 'firebase/auth';
+import { sendEmailVerification } from 'firebase/auth';
 import { auth } from '../../firebase/config';
 import { useAuth } from '../../context/AuthContext';
 
@@ -8,16 +8,21 @@ export default function VerifyEmail() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, refreshUser } = useAuth();
 
   const [email, setEmail] = useState(location.state?.email || '');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(
+    location.state?.verificationEmailFailed
+      ? 'Account created, but the verification email could not be dispatched automatically. Click "Resend verification email" below.'
+      : ''
+  );
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (user?.email && !email) {
-      setEmail(user.email);
+    const activeEmail = user?.email || auth.currentUser?.email;
+    if (activeEmail && !email) {
+      setEmail(activeEmail);
     }
   }, [user, email]);
 
@@ -36,13 +41,13 @@ export default function VerifyEmail() {
         return;
       }
 
-      await reload(currentUser);
+      const refreshedUser = await refreshUser();
 
-      if (auth.currentUser.emailVerified) {
+      if (refreshedUser?.emailVerified) {
         navigate('/login', {
           replace: true,
           state: {
-            email: currentUser.email,
+            email: refreshedUser.email,
             verified: true
           }
         });
@@ -52,8 +57,13 @@ export default function VerifyEmail() {
         );
       }
     } catch (err) {
-      console.error('Email verification error:', err);
-      setError(err.message || 'Unable to check email verification.');
+      const errorMessages = {
+        'auth/too-many-requests':
+          'Too many verification checks. Please wait a moment and try again.',
+        'auth/network-request-failed':
+          'Network error. Check your internet connection.'
+      };
+      setError(errorMessages[err.code] || err.message || 'Unable to check email verification.');
     } finally {
       setLoading(false);
     }
@@ -76,10 +86,10 @@ export default function VerifyEmail() {
 
       setMessage('A new verification link has been sent. Please check your inbox and spam folder.');
     } catch (err) {
-      console.error('Resend verification error:', err);
-
       if (err.code === 'auth/too-many-requests') {
         setError('Too many requests. Please wait before requesting another email.');
+      } else if (err.code === 'auth/network-request-failed') {
+        setError('Network error. Check your internet connection.');
       } else {
         setError(err.message || 'Unable to resend verification email.');
       }
@@ -95,6 +105,8 @@ export default function VerifyEmail() {
       </main>
     );
   }
+
+  const hasActiveSession = Boolean(user || auth.currentUser);
 
   return (
     <main className="min-h-screen bg-[#071527] px-4 py-12 text-white flex items-center justify-center">
@@ -149,7 +161,7 @@ export default function VerifyEmail() {
           <form onSubmit={verify} className="mt-6">
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !hasActiveSession}
               className="w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold hover:bg-blue-500 disabled:opacity-60"
             >
               {loading ? 'Checking...' : "I've verified my email"}
@@ -159,7 +171,7 @@ export default function VerifyEmail() {
           <button
             type="button"
             onClick={resend}
-            disabled={loading || !user}
+            disabled={loading || !hasActiveSession}
             className="mt-5 w-full text-sm font-medium text-blue-400 disabled:opacity-50"
           >
             Resend verification email

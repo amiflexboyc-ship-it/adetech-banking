@@ -2,7 +2,6 @@ import https from 'https';
 
 const NIGERIAN_BANK_CATALOG = [
   { name: 'AdeTech Banking', code: '090', isInternal: true, category: 'Core Network' },
-  { name: 'Paystack Sandbox Test Bank', code: '001', isTestBank: true, category: 'Sandbox / Test Bank (Unlimited)' },
 
   { name: 'Access Bank', code: '044', category: 'Commercial Bank' },
   { name: 'Access Bank (Diamond)', code: '063', category: 'Commercial Bank' },
@@ -141,7 +140,6 @@ class PaystackService {
 
         return [
           { name: 'AdeTech Banking', code: '090', isInternal: true, category: 'Core Network' },
-          { name: 'Paystack Sandbox Test Bank', code: '001', isTestBank: true, category: 'Sandbox / Test Bank (Unlimited)' },
           ...mappedLive
         ];
       }
@@ -154,9 +152,6 @@ class PaystackService {
 
   categorizeBank(name, type) {
     const lower = name.toLowerCase();
-    if (lower.includes('sandbox') || lower.includes('test bank')) {
-      return 'Sandbox / Test Bank (Unlimited)';
-    }
     if (lower.includes('opay') || lower.includes('palmpay') || lower.includes('kuda') || lower.includes('moniepoint') || lower.includes('carbon') || lower.includes('psb')) {
       return 'Digital Bank / PSB';
     }
@@ -206,82 +201,6 @@ class PaystackService {
     }
 
     return null;
-  }
-
-  async resolveAccountNumber(accountNumber, bankCode) {
-    const cleanAcc = String(accountNumber || '').trim();
-    const cleanCode = String(bankCode || '').trim();
-
-    if (!/^\d{10}$/.test(cleanAcc)) {
-      throw new Error('Account number must be exactly 10 numeric digits.');
-    }
-
-    if (!cleanCode) {
-      throw new Error('Destination bank code is required for account resolution.');
-    }
-
-    if (!this.hasSecretKey()) {
-      const error = new Error(
-        'Real-time bank verification requires a configured PAYSTACK_SECRET_KEY in backend/.env. Please configure your Paystack live or test secret key to resolve external Nigerian bank accounts.'
-      );
-      error.code = 'PAYSTACK_KEY_MISSING';
-      throw error;
-    }
-
-    const secretKey = this.getSecretKey();
-    const path = `/bank/resolve?account_number=${encodeURIComponent(cleanAcc)}&bank_code=${encodeURIComponent(cleanCode)}`;
-
-    try {
-      const response = await this.makeHttpsRequest('api.paystack.co', path, 'GET', null, true, secretKey);
-
-      if (response && response.status === true && response.data) {
-        const accountName = response.data.account_name;
-        if (!accountName || !accountName.trim()) {
-          throw new Error('Beneficiary account name was not returned by the destination bank.');
-        }
-
-        return {
-          accountName: accountName.trim().toUpperCase(),
-          accountNumber: response.data.account_number || cleanAcc
-        };
-      }
-
-      const msg = response?.message || 'Could not resolve account name. Please verify the account number and bank.';
-      throw new Error(msg);
-    } catch (err) {
-
-      const isDailyLimitExceeded =
-        err.message &&
-        (err.message.includes('limit of 3 live bank resolves exceeded') ||
-         err.message.includes('test bank codes 001') ||
-         err.message.includes('upgrade to live mode'));
-
-      if (this.isTestKey() && isDailyLimitExceeded) {
-
-        try {
-          const testPath = `/bank/resolve?account_number=${encodeURIComponent(cleanAcc)}&bank_code=001`;
-          const testResponse = await this.makeHttpsRequest('api.paystack.co', testPath, 'GET', null, true, secretKey);
-
-          if (testResponse && testResponse.status === true && testResponse.data) {
-            return {
-              accountName: testResponse.data.account_name.trim().toUpperCase(),
-              accountNumber: testResponse.data.account_number || cleanAcc,
-              isTestModeLimit: true
-            };
-          }
-        } catch {
-
-        }
-
-        const limitError = new Error(
-          'Paystack Test Mode Limit: Maximum 3 live bank resolutions exceeded for today. You can select "Paystack Sandbox Test Bank" (Code 001) for unlimited test resolutions, or upgrade to live mode (sk_live_...) in backend/.env.'
-        );
-        limitError.code = 'PAYSTACK_TEST_LIMIT_EXCEEDED';
-        throw limitError;
-      }
-
-      throw err;
-    }
   }
 
   async createTransferRecipient({ name, accountNumber, bankCode }) {

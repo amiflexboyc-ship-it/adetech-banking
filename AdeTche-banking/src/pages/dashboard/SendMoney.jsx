@@ -5,7 +5,6 @@ import { downloadReceiptFile, printReceipt } from '../../utils/receipt';
 
 const DEFAULT_BANKS = [
   { name: 'AdeTech Banking', code: '090', isInternal: true, category: 'Core Network' },
-  { name: 'Paystack Sandbox Test Bank', code: '001', isTestBank: true, category: 'Sandbox / Test Bank (Unlimited)' },
 
   { name: 'Access Bank', code: '044', category: 'Commercial Bank' },
   { name: 'Citibank Nigeria', code: '023', category: 'Commercial Bank' },
@@ -80,6 +79,25 @@ const DEFAULT_BANKS = [
   { name: 'Platinum Mortgage Bank', code: '070013', category: 'Microfinance & Mortgage' }
 ];
 
+function validateAccountNumberInput(value) {
+  if (!value) {
+    return { valid: false, message: '' };
+  }
+  if (/[^0-9]/.test(value)) {
+    return {
+      valid: false,
+      message: 'Account number must contain digits only. Letters, spaces, and special characters are not allowed.'
+    };
+  }
+  if (value.length !== 10) {
+    return {
+      valid: false,
+      message: `Account number must be exactly 10 digits (${value.length}/10 entered).`
+    };
+  }
+  return { valid: true, message: '' };
+}
+
 function SendMoney() {
   const context = useOutletContext();
   const user = context?.user || {
@@ -98,9 +116,6 @@ function SendMoney() {
   const [recipientBank, setRecipientBank] = useState('AdeTech Banking');
   const [recipientBankCode, setRecipientBankCode] = useState('090');
   const [accountNumber, setAccountNumber] = useState('');
-  const [verifiedBeneficiary, setVerifiedBeneficiary] = useState(null);
-  const [verifyingAccount, setVerifyingAccount] = useState(false);
-  const [verificationError, setVerificationError] = useState('');
 
   const [amount, setAmount] = useState('');
   const [narration, setNarration] = useState('');
@@ -130,6 +145,7 @@ function SendMoney() {
   const numericAmount = parseFloat(amount) || 0;
   const totalDebitAmount = numericAmount + transactionFee;
   const availableBalance = Number(user?.balance ?? 1450000);
+  const accountValidation = validateAccountNumberInput(accountNumber);
 
   useEffect(() => {
     let isMounted = true;
@@ -137,7 +153,10 @@ function SendMoney() {
       .getSupportedBanks()
       .then((res) => {
         if (isMounted && res && Array.isArray(res.banks) && res.banks.length > 0) {
-          setSupportedBanks(res.banks);
+          const normalBanks = res.banks.filter((b) => b.code !== '001' && !b.isTestBank);
+          if (normalBanks.length > 0) {
+            setSupportedBanks(normalBanks);
+          }
         }
       })
       .catch(() => {
@@ -176,15 +195,8 @@ function SendMoney() {
   }, [otpSent, otpCountdown]);
 
   const handleAccountChange = (e) => {
-    const val = e.target.value.replace(/\D/g, '').slice(0, 10);
-    setAccountNumber(val);
-    setVerifiedBeneficiary(null);
-    setVerificationError('');
+    setAccountNumber(e.target.value);
     setErrorMessage('');
-
-    if (val.length === 10) {
-      performAccountVerification(val, recipientBank, recipientBankCode);
-    }
   };
 
   const handleBankChange = (e) => {
@@ -194,55 +206,20 @@ function SendMoney() {
 
     setRecipientBank(selectedName);
     setRecipientBankCode(code);
-    setVerifiedBeneficiary(null);
-    setVerificationError('');
     setErrorMessage('');
-
-    if (accountNumber.length === 10) {
-      performAccountVerification(accountNumber, selectedName, code);
-    }
-  };
-
-  const performAccountVerification = async (accNum, bank, code) => {
-    setVerifyingAccount(true);
-    setVerificationError('');
-    setErrorMessage('');
-
-    try {
-      const res = await api.transactions.verifyAccount(accNum, bank, code || recipientBankCode);
-      if (res && res.success) {
-        setVerifiedBeneficiary(res);
-      } else {
-        setVerificationError(res?.message || 'Beneficiary account could not be resolved at destination bank.');
-      }
-    } catch (err) {
-      setVerificationError(
-        err.message || 'Beneficiary account verification failed. Account could not be resolved.'
-      );
-    } finally {
-      setVerifyingAccount(false);
-    }
-  };
-
-  const handleSelectTestBank = () => {
-    const acc = accountNumber.length === 10 ? accountNumber : '0001234567';
-    setAccountNumber(acc);
-    setRecipientBank('Paystack Sandbox Test Bank');
-    setRecipientBankCode('001');
-    performAccountVerification(acc, 'Paystack Sandbox Test Bank', '001');
-  };
-
-  const handleSelectAdeTechBank = () => {
-    setRecipientBank('AdeTech Banking');
-    setRecipientBankCode('090');
-    setAccountNumber('0123456789');
-    performAccountVerification('0123456789', 'AdeTech Banking', '090');
   };
 
   const handleProceedToAmount = (e) => {
     e.preventDefault();
-    if (!verifiedBeneficiary) {
-      setErrorMessage('Please enter a valid 10-digit NUBAN account number and verify the actual beneficiary name before proceeding.');
+    if (!recipientBank) {
+      setErrorMessage('Please select a destination bank.');
+      return;
+    }
+    if (!accountValidation.valid) {
+      setErrorMessage(
+        accountValidation.message ||
+        'Please enter a valid 10-digit numeric account number before proceeding.'
+      );
       return;
     }
     setErrorMessage('');
@@ -293,10 +270,8 @@ function SendMoney() {
     setLoading(true);
 
     try {
-
       const otpRes = await api.transactions.sendTransferOTP({
         amount: numericAmount,
-        recipientName: verifiedBeneficiary?.accountName || 'Beneficiary',
         recipientBank
       });
 
@@ -331,7 +306,6 @@ function SendMoney() {
     try {
       const res = await api.transactions.sendTransferOTP({
         amount: numericAmount,
-        recipientName: verifiedBeneficiary?.accountName || 'Beneficiary',
         recipientBank
       });
       if (res && res.success) {
@@ -373,6 +347,11 @@ function SendMoney() {
     e.preventDefault();
     setErrorMessage('');
 
+    if (!/^\d{10}$/.test(accountNumber)) {
+      setErrorMessage('NUBAN account number must contain exactly 10 digits with no letters, spaces, or special characters.');
+      return;
+    }
+
     if (isCreatingPin) {
       if (!/^\d{4}$/.test(pin)) {
         setErrorMessage('Transaction PIN must be exactly 4 numeric digits.');
@@ -409,8 +388,7 @@ function SendMoney() {
       const response = await api.transactions.transfer({
         recipientAccountNumber: accountNumber,
         recipientBank,
-        recipientName: verifiedBeneficiary?.accountName || 'Beneficiary',
-        bankCode: recipientBankCode || verifiedBeneficiary?.bankCode,
+        bankCode: recipientBankCode,
         amount: numericAmount,
         narration: narration || 'AdeTech Instant Transfer',
         pin,
@@ -419,7 +397,6 @@ function SendMoney() {
       });
 
       if (response && response.success) {
-
         if (response.newBalance !== undefined && setUser) {
           setUser((prev) => ({ ...prev, balance: response.newBalance }));
         }
@@ -430,7 +407,6 @@ function SendMoney() {
         setErrorMessage(response?.message || 'Transfer could not be processed. Balance has not been debited.');
       }
     } catch (err) {
-
       setErrorMessage(
         err.message || 'Transfer failed on settlement rail. Your account balance remains unchanged.'
       );
@@ -456,7 +432,7 @@ function SendMoney() {
   const handleShareReceipt = async () => {
     if (!receipt) return;
 
-    const summaryText = `AdeTech Bank Transfer Receipt\nRef: ${receipt.reference}\nAmount: ₦${Number(receipt.amount).toLocaleString('en-NG', { minimumFractionDigits: 2 })}\nTo: ${receipt.recipientName} (${receipt.recipientBank})\nDate: ${new Date(receipt.date).toLocaleDateString()}`;
+    const summaryText = `AdeTech Bank Transfer Receipt\nRef: ${receipt.reference}\nAmount: ₦${Number(receipt.amount).toLocaleString('en-NG', { minimumFractionDigits: 2 })}\nTo: ${receipt.recipientBank} (${receipt.recipientAccountNumber})\nDate: ${new Date(receipt.date).toLocaleDateString()}`;
 
     if (navigator.share) {
       try {
@@ -483,7 +459,6 @@ function SendMoney() {
   const resetToStepOne = () => {
     setCurrentStep(1);
     setAccountNumber('');
-    setVerifiedBeneficiary(null);
     setAmount('');
     setNarration('');
     setPin('');
@@ -501,7 +476,7 @@ function SendMoney() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-blue-900/50 gap-2">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">Instant Money Transfer</h1>
-          <p className="text-xs text-slate-300 mt-0.5">Secure, multi-step inter-bank settlement via Paystack & AdeTech Core Banking.</p>
+          <p className="text-xs text-slate-300 mt-0.5">Secure, multi-step inter-bank and internal settlement.</p>
         </div>
         <div className="sm:text-right">
           <div className="text-[11px] text-slate-400">Available Checking Balance</div>
@@ -528,7 +503,7 @@ function SendMoney() {
                 {currentStep > 1 ? '✓' : '1'}
               </div>
               <span className={`text-[10px] mt-1 font-semibold ${currentStep === 1 ? 'text-cyan-400' : 'text-slate-400'}`}>
-                Beneficiary
+                Account
               </span>
             </div>
 
@@ -620,7 +595,7 @@ function SendMoney() {
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-slate-300">Destination Bank</label>
               <span className="text-[11px] text-cyan-400 font-medium">
-                {supportedBanks.length > 50 ? `${supportedBanks.length}+ Banks Available (Paystack API)` : 'Nigerian Banks'}
+                {supportedBanks.length > 50 ? `${supportedBanks.length}+ Banks Available` : 'Nigerian Banks'}
               </span>
             </div>
 
@@ -632,12 +607,6 @@ function SendMoney() {
               <optgroup label="AdeTech Core Network">
                 <option value="AdeTech Banking" data-code="090">
                   AdeTech Banking (Zero Fee Instant Internal)
-                </option>
-              </optgroup>
-
-              <optgroup label="Sandbox / Test Banks (Unlimited Testing)">
-                <option value="Paystack Sandbox Test Bank" data-code="001">
-                  Paystack Sandbox Test Bank (Unlimited Testing - Code 001)
                 </option>
               </optgroup>
 
@@ -696,126 +665,42 @@ function SendMoney() {
           <div className="space-y-2">
             <label className="text-xs font-semibold text-slate-300">10-Digit NUBAN Account Number</label>
             <p className="text-[10px] text-slate-400">
-              Account name is resolved from the destination bank. You cannot type or edit the beneficiary name.
+              Enter exactly 10 digits. Letters, spaces, and special characters are rejected.
             </p>
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="e.g. 0907710898"
-                value={accountNumber}
-                onChange={handleAccountChange}
-                maxLength={10}
-                required
-                className="w-full px-4 py-3 rounded-xl bg-[#071527] border border-blue-900/60 text-white font-mono text-sm tracking-widest focus:outline-none focus:border-blue-500"
-              />
-              {verifyingAccount && (
-                <div className="absolute right-3.5 top-3.5 flex items-center gap-1.5 text-xs text-blue-400">
-                  <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                  </svg>
-                  <span className="text-[11px] font-semibold">Resolving via Paystack...</span>
-                </div>
-              )}
-            </div>
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="e.g. 0907710898"
+              value={accountNumber}
+              onChange={handleAccountChange}
+              maxLength={20}
+              required
+              className={`w-full px-4 py-3 rounded-xl bg-[#071527] border text-white font-mono text-sm tracking-widest focus:outline-none ${
+                accountNumber && !accountValidation.valid
+                  ? 'border-rose-500/70 focus:border-rose-400'
+                  : accountValidation.valid
+                  ? 'border-emerald-500/60 focus:border-emerald-400'
+                  : 'border-blue-900/60 focus:border-blue-500'
+              }`}
+            />
 
-            {verifiedBeneficiary && (
-              <div className="space-y-2 animate-in fade-in">
-                <div className="p-3.5 rounded-xl bg-emerald-950/60 border border-emerald-500/50 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold">
-                      ✓
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider">
-                        Verified Beneficiary Name
-                      </div>
-                      <div className="text-xs font-bold text-white tracking-wide">
-                        {verifiedBeneficiary.accountName}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-emerald-900/80 text-emerald-300 border border-emerald-700/60">
-                      {verifiedBeneficiary.verificationProvider || (verifiedBeneficiary.isInternal ? 'AdeTech Core Ledger' : 'Paystack Verified')}
-                    </span>
-                  </div>
-                </div>
-
-                {verifiedBeneficiary.isTestModeLimit && (
-                  <div className="p-3 rounded-xl bg-blue-950/80 border border-blue-500/40 text-blue-200 text-[11px] leading-relaxed">
-                    <strong className="text-cyan-300">Paystack Test Mode Notice:</strong> The daily limit of 3 live commercial bank resolves has been reached on this test key. Beneficiary was verified via Paystack Sandbox Code 001. For unlimited live lookups across all commercial banks, update to a live Paystack key (<code className="text-white bg-blue-900/60 px-1 py-0.5 rounded">sk_live_...</code>) in <code className="text-white bg-blue-900/60 px-1 py-0.5 rounded">backend/.env</code>.
-                  </div>
-                )}
-              </div>
+            {accountNumber && !accountValidation.valid && (
+              <p className="text-[11px] text-rose-400 font-medium">
+                {accountValidation.message}
+              </p>
             )}
 
-            {verificationError && (
-              <div className="space-y-3 animate-in fade-in">
-                <div className="p-3.5 rounded-xl bg-rose-950/70 border border-rose-600/40 text-rose-300 text-xs flex items-start gap-2.5">
-                  <svg className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                  <span className="leading-relaxed">{verificationError}</span>
-                </div>
-
-                {(verificationError.includes('limit of 3 live bank resolves') ||
-                  verificationError.includes('001') ||
-                  verificationError.includes('PAYSTACK_TEST_LIMIT_EXCEEDED') ||
-                  verificationError.includes('daily limit')) && (
-                  <div className="p-4 rounded-xl bg-[#071527] border border-amber-500/40 text-slate-300 text-xs space-y-3">
-                    <div className="flex items-center gap-2 text-amber-400 font-bold text-xs">
-                      <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      <span>Paystack Test Key Daily Limit Reached</span>
-                    </div>
-                    <p className="text-[11px] leading-relaxed text-slate-300">
-                      Paystack restricts test keys (<code className="text-amber-300">sk_test_...</code>) to a maximum of 3 live commercial bank resolves per day. Choose one of the options below to continue testing:
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={handleSelectTestBank}
-                        className="p-2.5 rounded-lg bg-blue-900/60 hover:bg-blue-800 border border-blue-500/40 text-left text-[11px] text-white transition-colors cursor-pointer"
-                      >
-                        <div className="font-semibold text-cyan-300">Option 1: Paystack Sandbox Bank</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">Use official Test Bank Code 001 (unlimited resolves)</div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleSelectAdeTechBank}
-                        className="p-2.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-500/40 text-left text-[11px] text-white transition-colors cursor-pointer"
-                      >
-                        <div className="font-semibold text-emerald-300">Option 2: AdeTech Internal Bank</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">Test ledger account 0123456789 (₦0.00 fee)</div>
-                      </button>
-                    </div>
-                    <div className="text-[10px] text-slate-400 pt-1 border-t border-blue-950">
-                      To resolve real live customer accounts across all Nigerian commercial banks, replace your secret key in <code className="text-white">backend/.env</code> with your Paystack live key (<code className="text-amber-300">sk_live_...</code>).
-                    </div>
-                  </div>
-                )}
-
-                {verificationError.includes('PAYSTACK_SECRET_KEY') && (
-                  <div className="p-3.5 rounded-xl bg-blue-950/60 border border-blue-500/40 text-slate-300 text-xs space-y-2">
-                    <div className="text-cyan-400 font-bold text-xs">How to enable external bank account verification:</div>
-                    <p className="text-[11px] leading-relaxed">
-                      1. Retrieve your Paystack API Secret Key from <strong className="text-white">dashboard.paystack.com</strong> (Settings &rarr; API Keys).<br />
-                      2. Paste it into <strong className="text-cyan-300">backend/.env</strong> as <code className="text-white bg-blue-900/60 px-1 py-0.5 rounded">PAYSTACK_SECRET_KEY=sk_test_...</code>.<br />
-                      3. For instant testing without external API keys, select <strong className="text-white">AdeTech Banking</strong> with account number <code className="text-white bg-blue-900/60 px-1 py-0.5 rounded">0907710898</code> to resolve from the real database with zero fee.
-                    </p>
-                  </div>
-                )}
-              </div>
+            {accountValidation.valid && (
+              <p className="text-[11px] text-emerald-400 font-medium">
+                Valid 10-digit account number format for {recipientBank}.
+              </p>
             )}
           </div>
 
           <div className="pt-2">
             <button
               type="submit"
-              disabled={!verifiedBeneficiary || verifyingAccount}
+              disabled={!accountValidation.valid}
               className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold text-xs shadow-lg shadow-blue-600/30 border border-blue-400/40 transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <span>Continue to Transfer Amount</span>
@@ -840,10 +725,10 @@ function SendMoney() {
 
           <div className="p-3.5 rounded-2xl bg-[#071527] border border-blue-900/60 flex items-center justify-between text-xs">
             <div>
-              <div className="text-[11px] text-slate-400">Paying Beneficiary</div>
-              <div className="font-bold text-white mt-0.5">{verifiedBeneficiary?.accountName}</div>
+              <div className="text-[11px] text-slate-400">Destination Account</div>
+              <div className="font-bold text-white mt-0.5">{recipientBank}</div>
               <div className="text-[11px] text-cyan-400 font-mono mt-0.5">
-                {accountNumber} • {recipientBank}
+                {accountNumber}
               </div>
             </div>
             <button
@@ -937,13 +822,8 @@ function SendMoney() {
           <div className="p-5 rounded-2xl bg-[#071527] border border-blue-900/60 space-y-3.5 text-xs">
 
             <div className="flex items-center justify-between pb-3 border-b border-blue-900/40">
-              <span className="text-slate-400">Beneficiary Name</span>
-              <span className="font-bold text-white text-sm">{verifiedBeneficiary?.accountName}</span>
-            </div>
-
-            <div className="flex items-center justify-between pb-3 border-b border-blue-900/40">
               <span className="text-slate-400">Destination Bank</span>
-              <span className="font-semibold text-slate-200">{recipientBank}</span>
+              <span className="font-bold text-white text-sm">{recipientBank}</span>
             </div>
 
             <div className="flex items-center justify-between pb-3 border-b border-blue-900/40">
@@ -984,7 +864,7 @@ function SendMoney() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
             </svg>
             <span>
-              All inter-bank transactions are cleared via Paystack and AdeTech banking rails. Funds will be debited only upon cryptographic PIN and OTP confirmation.
+              Verify the destination bank and 10-digit account number carefully. Funds will be debited only upon 4-digit PIN and 6-digit OTP confirmation.
             </span>
           </div>
 
@@ -1034,7 +914,7 @@ function SendMoney() {
               ₦{numericAmount.toLocaleString('en-NG', { minimumFractionDigits: 2 })}
             </div>
             <div className="text-[11px] text-slate-300 mt-1">
-              To: <strong className="text-white">{verifiedBeneficiary?.accountName}</strong> ({accountNumber} - {recipientBank})
+              To: <strong className="text-white">{recipientBank}</strong> ({accountNumber})
             </div>
           </div>
 
@@ -1190,17 +1070,12 @@ function SendMoney() {
           <div className="p-5 rounded-2xl bg-[#071527] border border-blue-900/60 space-y-3 text-xs">
 
             <div className="flex items-center justify-between pb-2 border-b border-blue-900/40">
-              <span className="text-slate-400">Recipient Name</span>
-              <span className="font-bold text-white text-right">{receipt.recipientName}</span>
+              <span className="text-slate-400">Destination Bank</span>
+              <span className="font-bold text-white">{receipt.recipientBank}</span>
             </div>
 
             <div className="flex items-center justify-between pb-2 border-b border-blue-900/40">
-              <span className="text-slate-400">Recipient Bank</span>
-              <span className="font-semibold text-slate-200">{receipt.recipientBank}</span>
-            </div>
-
-            <div className="flex items-center justify-between pb-2 border-b border-blue-900/40">
-              <span className="text-slate-400">Recipient Account Number</span>
+              <span className="text-slate-400">Account Number</span>
               <span className="font-mono font-bold text-cyan-400">{receipt.recipientAccountNumber}</span>
             </div>
 
@@ -1223,7 +1098,7 @@ function SendMoney() {
 
             <div className="flex items-center justify-between pb-2 border-b border-blue-900/40">
               <span className="text-slate-400">Payment Channel</span>
-              <span className="text-slate-200">{receipt.channel || (isInternalTransfer ? 'AdeTech Core Ledger' : 'Paystack Electronic Settlement Rail')}</span>
+              <span className="text-slate-200">{receipt.channel || (isInternalTransfer ? 'AdeTech Core Ledger' : 'Paystack Transfer API')}</span>
             </div>
 
             <div className="flex items-center justify-between pt-1">

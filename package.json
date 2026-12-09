@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "npm --prefix AdeTche-banking run dev",
+    "dev": "node dev.js",
+    "dev:frontend": "npm --prefix AdeTche-banking run dev",
     "build": "node build.js",
     "preview": "npm --prefix AdeTche-banking run preview",
     "backend": "npm --prefix backend run dev",

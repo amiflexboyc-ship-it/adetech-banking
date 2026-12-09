@@ -3,7 +3,13 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+let resend = null;
+const getResendClient = () => {
+  if (!resend && process.env.RESEND_API_KEY) {
+    resend = new Resend(process.env.RESEND_API_KEY);
+  }
+  return resend;
+};
 
 const getSender = () => {
   return process.env.EMAIL_FROM || 'AdeTech Banking <onboarding@resend.dev>';
@@ -11,12 +17,13 @@ const getSender = () => {
 
 // Send emails through Resend API
 const sendEmail = async ({ to, subject, html, text }) => {
-  if (!process.env.RESEND_API_KEY) {
+  const client = getResendClient();
+  if (!client) {
     throw new Error('RESEND_API_KEY is missing from environment variables.');
   }
 
   try {
-    const { data, error } = await resend.emails.send({
+    const { data, error } = await client.emails.send({
       from: getSender(),
       to,
       subject,

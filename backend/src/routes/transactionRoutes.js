@@ -8,6 +8,7 @@ import paystackService from '../services/paystackService.js';
 import dojahService from '../services/dojahService.js';
 
 const router = express.Router();
+const activeWithdrawalKeys = new Set();
 
 const isSmtpConfigured = () =>
   Boolean(
@@ -37,135 +38,6 @@ router.get('/supported-banks', protect, async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to retrieve Nigerian banks directory.'
-    });
-  }
-});
-
-router.post('/verify-account', protect, async (req, res) => {
-  try {
-    const { accountNumber, recipientBank, bankCode } = req.body;
-
-    if (!accountNumber || !/^\d{10}$/.test(String(accountNumber).trim())) {
-      return res.status(400).json({
-        success: false,
-        message: 'Account number must be a valid 10-digit NUBAN number.'
-      });
-    }
-
-    const cleanAccount = String(accountNumber).trim();
-    const cleanBank = String(recipientBank || 'AdeTech Banking').trim();
-
-    if (/^(\d)\1{9}$/.test(cleanAccount)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid account number. Repeated sequences are not valid NUBAN accounts.'
-      });
-    }
-
-    if (cleanBank === 'AdeTech Banking' || bankCode === '090') {
-      const internalAcc = db.findAccountByNumber(cleanAccount);
-      if (!internalAcc) {
-        return res.status(404).json({
-          success: false,
-          message: 'Account number does not exist on AdeTech Banking ledger.'
-        });
-      }
-
-      const internalUser = db.findUserById(internalAcc.userId);
-      if (!internalUser) {
-        return res.status(404).json({
-          success: false,
-          message: 'Beneficiary account profile not found on AdeTech Banking ledger.'
-        });
-      }
-
-      return res.json({
-        success: true,
-        accountName: internalUser.name.toUpperCase(),
-        accountNumber: cleanAccount,
-        bankName: 'AdeTech Banking',
-        bankCode: '090',
-        isInternal: true,
-        fee: 0.00,
-        verificationProvider: 'AdeTech Core Ledger'
-      });
-    }
-
-    const targetCode = bankCode || paystackService.getBankCode(cleanBank) || dojahService.getBankCode(cleanBank);
-    if (!targetCode) {
-      return res.status(400).json({
-        success: false,
-        message: `Selected bank "${cleanBank}" is not supported for automated account resolution.`
-      });
-    }
-
-    let resolved = null;
-    let providerName = 'Paystack Bank Resolution';
-
-    if (paystackService.hasSecretKey()) {
-      try {
-        resolved = await paystackService.resolveAccountNumber(cleanAccount, targetCode);
-        providerName = resolved.isTestModeLimit ? 'Paystack Sandbox (Code 001)' : 'Paystack Bank Resolution';
-      } catch (paystackErr) {
-
-        if (dojahService.hasCredentials()) {
-          const dojahResolved = await dojahService.resolveAccountNumber(cleanAccount, targetCode);
-          resolved = dojahResolved;
-          providerName = 'Dojah Verified';
-        } else {
-          throw paystackErr;
-        }
-      }
-    } else if (dojahService.hasCredentials()) {
-      resolved = await dojahService.resolveAccountNumber(cleanAccount, targetCode);
-      providerName = 'Dojah Verified';
-    } else {
-      const error = new Error(
-        'Real-time bank verification requires a configured PAYSTACK_SECRET_KEY or DOJAH credentials in backend/.env. Please configure your payment provider secret key.'
-      );
-      error.code = 'PAYSTACK_KEY_MISSING';
-      throw error;
-    }
-
-    return res.json({
-      success: true,
-      accountName: resolved.accountName,
-      accountNumber: resolved.accountNumber,
-      bankName: cleanBank,
-      bankCode: targetCode,
-      isInternal: false,
-      fee: 10.75,
-      isTestModeLimit: Boolean(resolved.isTestModeLimit),
-      verificationProvider: providerName
-    });
-  } catch (err) {
-    if (err.code === 'PAYSTACK_TEST_LIMIT_EXCEEDED') {
-      return res.status(429).json({
-        success: false,
-        code: 'PAYSTACK_TEST_LIMIT_EXCEEDED',
-        message: err.message
-      });
-    }
-
-    if (err.code === 'PAYSTACK_KEY_MISSING' || err.code === 'DOJAH_CREDENTIALS_MISSING') {
-      return res.status(503).json({
-        success: false,
-        code: err.code,
-        message: err.message
-      });
-    }
-
-    if (err.code === 'PAYSTACK_AUTH_FAILED' || err.code === 'DOJAH_AUTH_FAILED') {
-      return res.status(401).json({
-        success: false,
-        code: err.code,
-        message: err.message
-      });
-    }
-
-    return res.status(400).json({
-      success: false,
-      message: err.message || 'Beneficiary account could not be resolved at destination bank.'
     });
   }
 });
@@ -283,7 +155,7 @@ router.post('/send-otp', protect, async (req, res) => {
         user.name,
         otp,
         amount || 0,
-        recipientName || 'Beneficiary'
+        recipientBank || recipientName || 'Selected Bank'
       )
       .catch((err) => {
         console.error('Error dispatching transfer OTP email:', err.message);
@@ -305,6 +177,67 @@ router.post('/send-otp', protect, async (req, res) => {
       message: 'Server error dispatching transfer authorization code.'
     });
   }
+});
+
+router.post('/withdraw', protect, async (req, res) => {
+  const { recipientAccountNumber, recipientBank, bankCode, amount, pin, otp, idempotencyKey } = req.body;
+  const rawAccount = String(recipientAccountNumber ?? '');
+  const withdrawalAmount = Number(amount);
+  if (!/^\d{10}$/.test(rawAccount)) return res.status(400).json({ success: false, message: 'Nigerian bank account number must contain exactly 10 digits.' });
+  if (!Number.isFinite(withdrawalAmount) || withdrawalAmount < 100) return res.status(400).json({ success: false, message: 'Withdrawal amount must be at least ₦100.00.' });
+  const cleanBank = String(recipientBank || '').trim();
+  if (!cleanBank || cleanBank === 'AdeTech Banking') return res.status(400).json({ success: false, message: 'Select an external destination bank.' });
+  if (!idempotencyKey || String(idempotencyKey).length > 128) return res.status(400).json({ success: false, message: 'A valid idempotency key is required to prevent duplicate withdrawals.' });
+  const user = db.findUserById(req.user.id);
+  const account = db.findAccountByUserId(req.user.id);
+  if (!user || !account) return res.status(404).json({ success: false, message: 'Banking account not found.' });
+  const existing = idempotencyKey && db.getTransactionsByUserId(user.id).find(t => t.idempotencyKey === idempotencyKey);
+  if (existing) return res.json({ success: true, message: 'Withdrawal request already processed.', transaction: existing, newBalance: account.balance });
+  if (activeWithdrawalKeys.has(`${user.id}:${idempotencyKey}`)) return res.status(409).json({ success: false, message: 'This withdrawal request is already being processed. Do not submit it again.' });
+  if (account.balance < withdrawalAmount + 10.75) return res.status(400).json({ success: false, message: 'Insufficient available balance, including the ₦10.75 payout fee.' });
+  if (!/^\d{4}$/.test(String(pin || '')) || !user.transactionPin || !(await bcrypt.compare(String(pin), user.transactionPin))) return res.status(401).json({ success: false, message: 'Valid 4-digit transaction PIN is required.' });
+  const otpCheck = verifyOTP(otp, user.transferOTP, user.transferOTPExpiresAt);
+  if (!otpCheck.valid) return res.status(400).json({ success: false, message: `${otpCheck.reason || 'Valid OTP is required.'} Balance has not been debited.` });
+
+  const reference = `ADT-WD-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+  const activeKey = `${user.id}:${idempotencyKey}`;
+  const saveWithdrawalAttempt = (status, details = {}) => {
+    const transaction = { id: `txn_${Date.now()}_wd`, userId: user.id, type: 'debit', amount: withdrawalAmount, fee: 10.75, totalDebited: 0, currency: 'NGN', category: 'Bank Withdrawal', recipientName: `${cleanBank} beneficiary`, recipientBank: cleanBank, recipientAccountNumber: rawAccount, reference, status, date: new Date().toISOString(), description: `Withdrawal to ${cleanBank}`, channel: 'Paystack Transfer API', idempotencyKey: idempotencyKey || null, ...details };
+    db.addTransaction(transaction);
+    return transaction;
+  };
+  let payout;
+  activeWithdrawalKeys.add(activeKey);
+  try {
+    if (!paystackService.hasSecretKey()) {
+      const transaction = saveWithdrawalAttempt('failed');
+      return res.status(503).json({ success: false, code: 'PAYSTACK_KEY_MISSING', transaction, message: 'Withdrawals require PAYSTACK_SECRET_KEY in backend/.env and enabled, funded Paystack Transfers.' });
+    }
+    const resolvedBankCode = paystackService.getBankCode(cleanBank, bankCode);
+    if (!resolvedBankCode || resolvedBankCode === '001') return res.status(400).json({ success: false, message: 'Selected bank is not supported for Paystack payouts.' });
+    const recipient = await paystackService.createTransferRecipient({ name: `${cleanBank} beneficiary`, accountNumber: rawAccount, bankCode: resolvedBankCode });
+    payout = await paystackService.initiateTransfer({ amountNaira: withdrawalAmount, recipientCode: recipient.recipientCode, reason: `AdeTech withdrawal to ${cleanBank}`, reference });
+    if (payout.status !== 'success') {
+      const status = ['pending', 'otp'].includes(payout.status) ? 'pending' : 'failed';
+      const transaction = saveWithdrawalAttempt(status, { paystack: { providerStatus: payout.status, transferCode: payout.transferCode, providerId: payout.id } });
+      return res.status(status === 'pending' ? 202 : 502).json({ success: status === 'pending', transaction, reference, message: status === 'pending' ? `Paystack accepted withdrawal ${reference} for processing. Your balance has not yet been debited.` : `Paystack withdrawal failed (${payout.status || 'unknown'}). Your balance has not been debited. Reference: ${reference}.` });
+    }
+  } catch (err) {
+    console.error('Withdrawal processing failed:', err);
+    const status = err.code === 'PAYSTACK_KEY_MISSING' ? 503 : 502;
+    const transaction = saveWithdrawalAttempt('failed', { failureReason: err.message || 'Paystack payout failed.' });
+    return res.status(status).json({ success: false, code: err.code, transaction, message: `${err.message || 'Paystack payout failed.'} Balance has not been debited.` });
+  } finally {
+    activeWithdrawalKeys.delete(activeKey);
+  }
+
+  // Only a provider-confirmed success is committed to the account ledger.
+  const totalDebited = withdrawalAmount + 10.75;
+  const newBalance = account.balance - totalDebited;
+  db.updateAccountBalance(account.id, newBalance);
+  const transaction = saveWithdrawalAttempt('completed', { totalDebited, reference: payout.reference || reference, paystack: { providerStatus: payout.status, transferCode: payout.transferCode, providerId: payout.id } });
+  db.updateUser(user.id, { transferOTP: null, transferOTPExpiresAt: null });
+  return res.json({ success: true, message: 'Withdrawal completed successfully.', transaction, newBalance });
 });
 
 router.post('/transfer', protect, async (req, res) => {
@@ -337,15 +270,27 @@ router.post('/transfer', protect, async (req, res) => {
       });
     }
 
-    if (!/^\d{10}$/.test(String(recipientAccountNumber).trim())) {
+    const rawAccount =
+      recipientAccountNumber === undefined || recipientAccountNumber === null
+        ? ''
+        : String(recipientAccountNumber);
+
+    if (!/^\d{10}$/.test(rawAccount)) {
       return res.status(400).json({
         success: false,
-        message: 'NUBAN account number must be exactly 10 digits.'
+        message: 'NUBAN account number must contain exactly 10 digits with no letters, spaces, or special characters.'
       });
     }
 
-    const cleanAccount = String(recipientAccountNumber).trim();
+    const cleanAccount = rawAccount;
     const cleanBank = String(recipientBank || 'AdeTech Banking').trim();
+    if (!cleanBank) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select a destination bank.'
+      });
+    }
+
     const user = db.findUserById(req.user.id);
     const senderAccount = db.findAccountByUserId(req.user.id);
 
@@ -417,38 +362,29 @@ router.post('/transfer', protect, async (req, res) => {
       });
     }
 
-    let finalBeneficiaryName = recipientName || '';
-    let resolvedBankCode = bankCode || paystackService.getBankCode(cleanBank) || dojahService.getBankCode(cleanBank);
+    let finalBeneficiaryName =
+      (recipientName && String(recipientName).trim()) || `${cleanBank} (${cleanAccount})`;
+    let resolvedBankCode = paystackService.getBankCode(cleanBank, bankCode) || dojahService.getBankCode(cleanBank);
     let paystackMeta = null;
     let recipientAccount = null;
 
     if (isInternal) {
-      recipientAccount = db.findAccountByNumber(cleanAccount);
-      if (!recipientAccount) {
-        return res.status(404).json({
-          success: false,
-          message: 'Account number does not exist on AdeTech Banking ledger. Balance has not been debited.'
-        });
-      }
-
-      if (recipientAccount.userId === user.id) {
+      if (cleanAccount === senderAccount.accountNumber) {
         return res.status(400).json({
           success: false,
           message: 'You cannot transfer funds to your own AdeTech account.'
         });
       }
 
-      const internalUser = db.findUserById(recipientAccount.userId);
-      if (!internalUser) {
-        return res.status(404).json({
+      recipientAccount = db.findAccountByNumber(cleanAccount);
+      if (recipientAccount && recipientAccount.userId === user.id) {
+        return res.status(400).json({
           success: false,
-          message: 'Beneficiary account profile not found. Balance has not been debited.'
+          message: 'You cannot transfer funds to your own AdeTech account.'
         });
       }
-
-      finalBeneficiaryName = internalUser.name.toUpperCase();
     } else {
-      if (!resolvedBankCode) {
+      if (!resolvedBankCode || resolvedBankCode === '001') {
         return res.status(400).json({
           success: false,
           message: `Selected bank "${cleanBank}" is not supported for automated settlement.`
@@ -463,9 +399,6 @@ router.post('/transfer', protect, async (req, res) => {
         });
       }
 
-      const resolved = await paystackService.resolveAccountNumber(cleanAccount, resolvedBankCode);
-      finalBeneficiaryName = resolved.accountName;
-
       const recipient = await paystackService.createTransferRecipient({
         name: finalBeneficiaryName,
         accountNumber: cleanAccount,
@@ -476,7 +409,7 @@ router.post('/transfer', protect, async (req, res) => {
       const payout = await paystackService.initiateTransfer({
         amountNaira: transferAmount,
         recipientCode: recipient.recipientCode,
-        reason: narration || `AdeTech transfer to ${finalBeneficiaryName}`,
+        reason: narration || `AdeTech transfer to ${cleanBank} (${cleanAccount})`,
         reference: referencePreview
       });
 

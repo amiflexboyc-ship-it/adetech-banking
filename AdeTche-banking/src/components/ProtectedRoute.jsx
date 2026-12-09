@@ -1,40 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Navigate, useLocation, Outlet } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
-export function ProtectedRoute({
-  isAuthenticated,
-  children,
-  redirectPath = '/login'
-}) {
+export function ProtectedRoute({ children, redirectPath = '/login' }) {
   const location = useLocation();
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [isAuth, setIsAuth] = useState(false);
+  const { user: firebaseUser, loading, isAuthenticated: firebaseAuthenticated } = useAuth();
 
-  useEffect(() => {
-
-    if (typeof isAuthenticated === 'boolean') {
-      setIsAuth(isAuthenticated);
-      setCheckingAuth(false);
-      return;
-    }
-
-    try {
-      const token = localStorage.getItem('adetech_token') || localStorage.getItem('adetech_auth_token');
-      const sessionAuth = localStorage.getItem('adetech_is_authenticated');
-
-      if (token || sessionAuth === 'true') {
-        setIsAuth(true);
-      } else {
-        setIsAuth(false);
-      }
-    } catch {
-      setIsAuth(false);
-    } finally {
-      setCheckingAuth(false);
-    }
-  }, [isAuthenticated]);
-
-  if (checkingAuth) {
+  if (loading) {
     return (
       <div className="min-h-screen bg-[#071527] flex flex-col items-center justify-center p-4 text-white">
         <div className="relative w-12 h-12 mb-4">
@@ -57,7 +29,17 @@ export function ProtectedRoute({
     );
   }
 
-  if (!isAuth) {
+  if (firebaseAuthenticated && firebaseUser && !firebaseUser.emailVerified) {
+    return (
+      <Navigate
+        to="/verify-email"
+        replace
+        state={{ email: firebaseUser.email, from: location }}
+      />
+    );
+  }
+
+  if (!firebaseAuthenticated || !firebaseUser) {
     return <Navigate to={redirectPath} replace state={{ from: location }} />;
   }
 

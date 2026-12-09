@@ -2,38 +2,29 @@ import React, { useState, useEffect } from 'react';
 import { NavLink, Link, Outlet, useNavigate } from 'react-router-dom';
 import api from '../../api';
 import NotificationBell from '../../components/NotificationBell';
+import { useAuth } from '../../context/AuthContext';
 
 const DASHBOARD_LINKS = [
   { label: 'Overview', path: 'overview' },
   { label: 'Send Money', path: 'transfer' },
-  { label: 'Add Money', path: 'add-money' },
   { label: 'Withdraw Money', path: 'withdraw' },
   { label: 'Pay Bills', path: 'bills' },
   { label: 'Airtime & Data', path: 'airtime-data' },
   { label: 'Transaction History', path: 'transactions' },
   { label: 'Account Statement', path: 'account-statement' },
-  { label: 'Beneficiaries', path: 'beneficiaries' },
-  { label: 'Request Money', path: 'request-money' },
-  { label: 'My Savings', path: 'savings' },
-  { label: 'Savings Goals', path: 'savings-goals' },
   { label: 'Investment', path: 'investment' },
   { label: 'Loans', path: 'loans' },
   { label: 'Virtual Cards', path: 'cards' },
-  { label: 'Manage Cards', path: 'manage-cards' },
-  { label: 'Scheduled Payments', path: 'scheduled-payments' },
-  { label: 'Spending Analytics', path: 'analytics' },
   { label: 'Notifications', path: 'notifications' },
   { label: 'Account Security', path: 'security' },
   { label: 'Transaction PIN', path: 'transaction-pin' },
-  { label: 'Manage Devices', path: 'devices' },
   { label: 'Customer Support', path: 'support' },
-  { label: 'Referral Program', path: 'referrals' },
-  { label: 'Download Receipt', path: 'download-receipt' },
   { label: 'Profile', path: 'profile' }
 ];
 
 function DashboardLayout() {
   const navigate = useNavigate();
+  const { user: firebaseUser } = useAuth();
   const [user, setUser] = useState({
     name: 'Adekunle Olawale',
     email: 'amiflexboyc@gmail.com',
@@ -43,6 +34,13 @@ function DashboardLayout() {
   });
 
   useEffect(() => {
+    if (firebaseUser) {
+      setUser((prev) => ({
+        ...prev,
+        name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || prev.name,
+        email: firebaseUser.email || prev.email
+      }));
+    }
 
     const stored = localStorage.getItem('adetech_user');
     if (stored) {
@@ -67,7 +65,7 @@ function DashboardLayout() {
       .catch(() => {
 
       });
-  }, []);
+  }, [firebaseUser]);
 
   const handleLogout = () => navigate('/dashboard/logout');
 

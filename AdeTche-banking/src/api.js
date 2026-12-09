@@ -16,31 +16,31 @@ const request = async (endpoint, options = {}, { includeAuth = true } = {}) => {
     throw new Error('VITE_API_URL is not configured for this frontend environment.');
   }
 
-  // Get the current Firebase user token.
-  const firebaseUser = auth.currentUser;
-
-  let token = null;
-
-  if (includeAuth && firebaseUser) {
-    token = await firebaseUser.getIdToken();
+  const user = includeAuth ? auth.currentUser : null;
+  if (includeAuth && !user) {
+    throw new Error('Your Firebase session has expired. Please sign in again.');
   }
-
-  const headers = {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers
-  };
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 30000);
 
   try {
+    const idToken = user ? await user.getIdToken(true) : null;
+    if (user && auth.currentUser?.uid !== user.uid) {
+      throw new Error('Your Firebase session changed. Please retry the request.');
+    }
+    const headers = new Headers(options.headers);
+    headers.set('Content-Type', 'application/json');
+    headers.delete('Authorization');
+    if (idToken) {
+      headers.set('Authorization', `Bearer ${idToken}`);
+    }
+
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
       headers,
       signal: controller.signal
     });
-
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
@@ -49,6 +49,7 @@ const request = async (endpoint, options = {}, { includeAuth = true } = {}) => {
       );
 
       error.status = response.status;
+      error.transaction = data.transaction;
       throw error;
     }
 
@@ -90,16 +91,6 @@ export const api = {
     getSupportedBanks: () =>
       request('/transactions/supported-banks'),
 
-    verifyAccount: (accountNumber, recipientBank, bankCode) =>
-      request('/transactions/verify-account', {
-        method: 'POST',
-        body: JSON.stringify({
-          accountNumber,
-          recipientBank,
-          bankCode
-        })
-      }),
-
     getPinStatus: () =>
       request('/transactions/pin-status'),
 
@@ -125,6 +116,12 @@ export const api = {
       request('/transactions/transfer', {
         method: 'POST',
         body: JSON.stringify(transferData)
+      }),
+
+    withdraw: (withdrawalData) =>
+      request('/transactions/withdraw', {
+        method: 'POST',
+        body: JSON.stringify(withdrawalData)
       }),
 
     payBill: (billData) =>

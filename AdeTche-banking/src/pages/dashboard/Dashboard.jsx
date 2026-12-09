@@ -60,13 +60,10 @@ function Dashboard() {
 
         <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-900/60 border border-blue-500/40 text-blue-300 text-xs font-bold uppercase tracking-wider">
-              <span className="w-2 h-2 bg-blue-400 rounded-sm"></span>
-              <span>AdeTech High-Yield Account</span>
-            </div>
+
 
             <div className="space-y-1">
-              <div className="text-xs text-slate-300 uppercase tracking-wider font-semibold">Total Net Liquidity</div>
+
               <div className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">
                 ₦{displayBalance.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
@@ -219,11 +216,10 @@ function Dashboard() {
                     >
                       <div className="flex items-center gap-3">
                         <div
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                            isCredit
-                              ? 'bg-emerald-950/80 border border-emerald-500/40 text-emerald-400'
-                              : 'bg-rose-950/80 border border-rose-500/40 text-rose-400'
-                          }`}
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center ${isCredit
+                            ? 'bg-emerald-950/80 border border-emerald-500/40 text-emerald-400'
+                            : 'bg-rose-950/80 border border-rose-500/40 text-rose-400'
+                            }`}
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             {isCredit ? (
@@ -244,9 +240,8 @@ function Dashboard() {
                       </div>
                       <div className="text-right">
                         <div
-                          className={`text-xs font-bold font-mono ${
-                            isCredit ? 'text-emerald-400' : 'text-slate-200'
-                          }`}
+                          className={`text-xs font-bold font-mono ${isCredit ? 'text-emerald-400' : 'text-slate-200'
+                            }`}
                         >
                           {isCredit ? '+' : '-'}₦{Number(tx.amount || 0).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
                         </div>

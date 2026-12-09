@@ -1,32 +1,34 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import NotificationBell from './NotificationBell';
+import { useAuth } from '../context/AuthContext';
 
 function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const { user: firebaseUser, isAuthenticated } = useAuth();
 
   useEffect(() => {
-    const token = localStorage.getItem('adetech_token') || localStorage.getItem('adetech_auth_token');
-    setIsLoggedIn(Boolean(token));
     try {
-      const user = JSON.parse(localStorage.getItem('adetech_user') || '{}');
+      const storedUser = JSON.parse(localStorage.getItem('adetech_user') || '{}');
+      const email = (firebaseUser?.email || storedUser.email || '').toLowerCase();
       setIsAdmin(
-        user.role === 'admin' ||
-        user.id === 'usr_001' ||
-        user.email?.toLowerCase() === 'amiflexboyc@gmail.com'
+        storedUser.role === 'admin' ||
+        storedUser.id === 'usr_001' ||
+        email === 'amiflexboyc@gmail.com'
       );
     } catch {
       setIsAdmin(false);
     }
-  }, []);
+  }, [firebaseUser]);
+
+  const isLoggedIn = isAuthenticated;
 
   return (
     <header className="sticky top-0 z-50 bg-[#071527]/90 backdrop-blur-md border-b border-blue-900/40 shadow-lg shadow-black/30">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
 
-        <Link to="/" className="flex items-center gap-3 cursor-pointer select-none">
+        <Link to="/" className="flex items-center cursor-pointer select-none" aria-label="AdeTech Home">
           <div className="relative w-11 h-11 flex-shrink-0">
             <svg viewBox="0 0 48 48" fill="none" className="w-full h-full drop-shadow-[0_4px_12px_rgba(37,99,235,0.45)]">
               <defs>
@@ -56,12 +58,6 @@ function Navbar() {
               <circle cx="24" cy="10" r="2.2" fill="#60a5fa" />
             </svg>
           </div>
-
-          <div className="flex items-center tracking-tight leading-none">
-            <span className="font-display font-bold text-lg sm:text-2xl text-white">Ade</span>
-            <span className="font-display font-bold text-lg sm:text-2xl text-blue-500">Tech</span>
-            <span className="font-display font-semibold text-lg sm:text-2xl text-slate-200 ml-1">Banking</span>
-          </div>
         </Link>
 
         <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
@@ -69,10 +65,6 @@ function Navbar() {
           <a href="/#about" className="hover:text-blue-400 transition-colors">About</a>
           <a href="/#why-choose" className="hover:text-blue-400 transition-colors">Why Us</a>
           <a href="/#services" className="hover:text-blue-400 transition-colors">Services</a>
-          <a href="/#map" className="hover:text-blue-400 transition-colors">Locations</a>
-          <a href="/#crs" className="hover:text-blue-400 transition-colors">CRS</a>
-          <a href="/#customers" className="hover:text-blue-400 transition-colors">Customers</a>
-          <a href="/#contact" className="hover:text-blue-400 transition-colors">Contact</a>
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -100,30 +92,17 @@ function Navbar() {
               )}
             </>
           ) : (
-            <>
-              <Link
-                to="/login"
-                className="hidden sm:inline-flex items-center gap-2 px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-slate-200 bg-[#0a1d36] hover:bg-[#0d2545] border border-blue-900/50 hover:border-blue-500/50 rounded-lg transition-all"
-              >
-                <svg className="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" strokeWidth="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" strokeWidth="2" />
-                </svg>
-                <span>Login</span>
-              </Link>
-
-              <Link
-                to="/register"
-                className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 active:bg-blue-700 rounded-lg shadow-lg shadow-blue-600/30 hover:shadow-blue-500/50 border border-blue-400/40 transition-all transform hover:-translate-y-0.5 whitespace-nowrap"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                  <circle cx="9" cy="7" r="4" strokeWidth="2" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 8v6m3-3h-6" />
-                </svg>
-                <span>Open Account</span>
-              </Link>
-            </>
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 active:bg-blue-700 rounded-lg shadow-lg shadow-blue-600/30 hover:shadow-blue-500/50 border border-blue-400/40 transition-all transform hover:-translate-y-0.5 whitespace-nowrap"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" strokeWidth="2" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 8v6m3-3h-6" />
+              </svg>
+              <span>Open Account</span>
+            </Link>
           )}
 
           <button
@@ -151,21 +130,22 @@ function Navbar() {
           <a href="/#about" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">About</a>
           <a href="/#why-choose" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Why Us</a>
           <a href="/#services" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Services</a>
-          <a href="/#map" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Locations & ATMs</a>
-          <a href="/#crs" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">CRS (Sustainability)</a>
-          <a href="/#customers" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Customers</a>
-          <a href="/#contact" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-lg text-slate-200 hover:text-blue-400 hover:bg-[#071527] font-medium transition-colors">Contact</a>
 
           <div className="pt-3 border-t border-blue-900/40 flex flex-col gap-2">
-            <Link to="/welcome" onClick={() => setMobileMenuOpen(false)} className="w-full py-2.5 text-center text-xs font-semibold bg-[#071527] border border-blue-900/60 rounded-lg text-blue-400 block">
-              Mobile App Welcome Flow
-            </Link>
-            <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="w-full py-2.5 text-center text-sm font-semibold bg-blue-600 rounded-lg text-white block">
-              Customer Banking Portal
-            </Link>
-            {isAdmin && (
-              <Link to="/admin" onClick={() => setMobileMenuOpen(false)} className="w-full py-2.5 text-center text-sm font-medium bg-[#071527] border border-blue-900/60 rounded-lg text-cyan-300 block">
-                Central Admin Desk
+            {isLoggedIn ? (
+              <>
+                <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="w-full py-2.5 text-center text-sm font-semibold bg-blue-600 rounded-lg text-white block">
+                  Customer Banking Portal
+                </Link>
+                {isAdmin && (
+                  <Link to="/admin" onClick={() => setMobileMenuOpen(false)} className="w-full py-2.5 text-center text-sm font-medium bg-[#071527] border border-blue-900/60 rounded-lg text-cyan-300 block">
+                    Central Admin Desk
+                  </Link>
+                )}
+              </>
+            ) : (
+              <Link to="/register" onClick={() => setMobileMenuOpen(false)} className="w-full py-2.5 text-center text-sm font-semibold bg-blue-600 rounded-lg text-white block">
+                Open Account
               </Link>
             )}
           </div>

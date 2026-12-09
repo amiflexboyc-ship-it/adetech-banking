@@ -20,28 +20,17 @@ import {
   DashboardLayout,
   Overview,
   SendMoney,
-  AddMoney,
   WithdrawMoney,
   PayBills,
   AirtimeData,
   TransactionHistory,
   AccountStatement,
-  Beneficiaries,
-  RequestMoney,
-  MySavings,
-  SavingsGoals,
   Investment,
   Loans,
   VirtualCards,
-  ManageCards,
-  ScheduledPayments,
-  SpendingAnalytics,
   AccountSecurity,
   TransactionPin,
-  ManageDevices,
   CustomerSupport,
-  ReferralProgram,
-  DownloadReceipt,
   Profile as CustomerProfile,
   Notifications as CustomerNotifications,
   Logout
@@ -89,30 +78,19 @@ function App() {
           <Route element={<DashboardLayout />}>
             <Route path="overview" element={<Overview />} />
             <Route path="transfer" element={<SendMoney />} />
-            <Route path="add-money" element={<AddMoney />} />
             <Route path="withdraw" element={<WithdrawMoney />} />
             <Route path="bills" element={<PayBills />} />
             <Route path="airtime-data" element={<AirtimeData />} />
             <Route path="transactions" element={<TransactionHistory />} />
             <Route path="account-statement" element={<AccountStatement />} />
-            <Route path="beneficiaries" element={<Beneficiaries />} />
-            <Route path="request-money" element={<RequestMoney />} />
-            <Route path="savings" element={<MySavings />} />
-            <Route path="savings-goals" element={<SavingsGoals />} />
             <Route path="investment" element={<Investment />} />
             <Route path="loans" element={<Loans />} />
             <Route path="cards" element={<VirtualCards />} />
-            <Route path="manage-cards" element={<ManageCards />} />
-            <Route path="scheduled-payments" element={<ScheduledPayments />} />
-            <Route path="analytics" element={<SpendingAnalytics />} />
             <Route path="profile" element={<CustomerProfile />} />
             <Route path="notifications" element={<CustomerNotifications />} />
             <Route path="security" element={<AccountSecurity />} />
             <Route path="transaction-pin" element={<TransactionPin />} />
-            <Route path="devices" element={<ManageDevices />} />
             <Route path="support" element={<CustomerSupport />} />
-            <Route path="referrals" element={<ReferralProgram />} />
-            <Route path="download-receipt" element={<DownloadReceipt />} />
             <Route path="logout" element={<Logout />} />
           </Route>
         </Route>

@@ -1,109 +1,116 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   createUserWithEmailAndPassword,
   sendEmailVerification,
   updateProfile
-} from "firebase/auth";
+} from 'firebase/auth';
 
-import { auth } from "../../firebase/config";
+import { auth } from '../../firebase/config';
 
 export default function Register() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    password: "",
-    confirmPassword: "",
+    name: '',
+    email: '',
+    phone: '',
+    password: '',
+    confirmPassword: ''
   });
 
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   function change(event) {
     setForm((current) => ({
       ...current,
-      [event.target.name]: event.target.value,
+      [event.target.name]: event.target.value
     }));
   }
 
   async function submit(event) {
     event.preventDefault();
-    setError("");
+    setError('');
+
+    const cleanName = form.name.trim();
+    const cleanEmail = form.email.trim();
+
+    if (!cleanName) {
+      return setError('Please enter your full name.');
+    }
+
+    if (!cleanEmail) {
+      return setError('Please enter your email address.');
+    }
 
     if (form.password !== form.confirmPassword) {
-      return setError("Passwords do not match.");
+      return setError('Passwords do not match.');
     }
 
     if (form.password.length < 8) {
-      return setError("Use a password with at least 8 characters.");
+      return setError('Use a password with at least 8 characters.');
     }
 
     setLoading(true);
 
     try {
-      // Create customer account with Firebase.
       const userCredential = await createUserWithEmailAndPassword(
         auth,
-        form.email.trim(),
+        cleanEmail,
         form.password
       );
 
       const user = userCredential.user;
 
-      // Save customer's name to Firebase profile.
       await updateProfile(user, {
-        displayName: form.name.trim(),
+        displayName: cleanName
       });
 
-      // Send email verification link.
-      await sendEmailVerification(user);
+      let verificationEmailFailed = false;
+      try {
+        await sendEmailVerification(user);
+      } catch {
+        verificationEmailFailed = true;
+      }
 
-      // Continue to email verification page.
-      navigate("/verify-email", {
+      navigate('/verify-email', {
         replace: true,
         state: {
-          email: form.email.trim(),
-          name: form.name.trim(),
+          email: cleanEmail,
+          name: cleanName,
           phone: form.phone.trim(),
-        },
+          verificationEmailFailed
+        }
       });
-
     } catch (err) {
-      console.error("Firebase registration error:", err);
-
       const errorMessages = {
-        "auth/email-already-in-use":
-          "This email address already has an account.",
-
-        "auth/invalid-email":
-          "Please enter a valid email address.",
-
-        "auth/weak-password":
-          "Your password is too weak. Use at least 8 characters.",
-
-        "auth/network-request-failed":
-          "Network error. Check your internet connection.",
-
-        "auth/too-many-requests":
-          "Too many attempts. Please try again later.",
+        'auth/email-already-in-use':
+          'This email address already has an account. Please sign in instead.',
+        'auth/invalid-email':
+          'Please enter a valid email address.',
+        'auth/weak-password':
+          'Your password is too weak. Use at least 8 characters.',
+        'auth/operation-not-allowed':
+          'Email/password registration is currently disabled in Firebase Authentication.',
+        'auth/network-request-failed':
+          'Network error. Check your internet connection.',
+        'auth/too-many-requests':
+          'Too many attempts. Please try again later.'
       };
 
       setError(
         errorMessages[err.code] ||
         err.message ||
-        "Unable to create your account. Please try again."
+        'Unable to create your account. Please try again.'
       );
-
     } finally {
       setLoading(false);
     }
   }
 
   const input =
-    "w-full rounded-xl border border-blue-900 bg-[#071527] px-4 py-3 text-white outline-none focus:border-blue-400";
+    'w-full rounded-xl border border-blue-900 bg-[#071527] px-4 py-3 text-white outline-none focus:border-blue-400';
 
   return (
     <main className="min-h-screen bg-[#071527] px-4 py-10 text-white flex items-center justify-center">
@@ -236,13 +243,13 @@ export default function Register() {
               disabled={loading}
               className="w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold hover:bg-blue-500 disabled:opacity-60"
             >
-              {loading ? "Creating account…" : "Create account"}
+              {loading ? 'Creating account...' : 'Create account'}
             </button>
 
           </form>
 
           <p className="mt-6 text-center text-sm text-slate-400">
-            Already have an account?{" "}
+            Already have an account?{' '}
 
             <Link to="/login" className="font-semibold text-blue-400">
               Sign in
@@ -254,4 +261,3 @@ export default function Register() {
     </main>
   );
 }
-
